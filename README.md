@@ -1,0 +1,180 @@
+# Corn Leaf Nitrogen AI Baseline
+
+This project predicts corn leaf nitrogen traits from standardized black-background
+leaf images. The current default target is:
+
+```text
+Leaf nitrogen concentration
+```
+
+The code auto-detects the most complete phenotype workbook, so the default
+phenotype file should be:
+
+```text
+表型数据最终版.xlsx
+```
+
+## Recommended Entry Points
+
+```powershell
+python check_dataset.py
+python run_experiments.py --views R1 R3 V5 V10 --plants 1 2 --fast --output-root outputs/experiments
+python run_experiments.py --views R3 --plants 1 --feature-sets color vegetation shape texture color_vegetation color_shape color_texture all --fast --output-root outputs/experiments_ablation
+python make_splits.py --n-folds 5 --train-ratio 0.75 --val-ratio 0.15 --test-ratio 0.10 --group-col group_plot_rep_n --test-mode fixed --output-dir outputs/splits/leaf_nitrogen_concentration_75_15_10
+python run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --fast --features-csv outputs/experiments/leaf_nitrogen_concentration/_feature_cache/features__view_r3__plant_1__limit_all__seed_42.csv --output-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration
+python run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration_hybrid_vote
+python train_final_model.py --view R3 --plant 1 --feature-set all --model-name hybrid_vote --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-dir outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote
+python analyze_predictions.py --fold-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration/view_r3__plant_1__feature_all --output-dir outputs/analysis/leaf_nitrogen_r3_pl1_all_ensemble
+python run_group_aggregate_folds.py --feature-set all --fast --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --feature-cache-dir outputs/experiments/leaf_nitrogen_concentration/_feature_cache --output-root outputs/group_aggregate_five_fold/leaf_nitrogen_all_views_plants
+python run_cnn.py --view R3 --plant 1 --model tiny_cnn --epochs 12 --batch-size 16 --image-size 128 --lr 0.0001 --image-mode raw --split-csv outputs/splits/leaf_nitrogen_concentration_75_15_10/fold_1.csv --fold-id fold_1 --output-dir outputs/cnn/leaf_nitrogen_r3_pl1_tiny_fold1_raw_img128_lr1e4
+python predict_image.py --model-bundle outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote/model_bundle.joblib image/R3/重复一/2024_XY_R1_HN_P001_R3_PL1.png
+python make_report_figures.py
+python make_final_report.py
+python demo_app.py
+```
+
+`Untitled-1.py` is kept as a complete single-file version because it was the
+original IDE entry file.
+
+## What The Code Does
+
+1. Finds and reads the phenotype workbook.
+2. Scans image files under `image/`.
+3. Parses filename fields such as `plot_id`, `rep`, `nitrogen`, `view`, and `plant`.
+4. Matches images and phenotype rows by `plot_id + rep + nitrogen`.
+5. Builds a leaf foreground mask from the black background.
+6. Extracts color, shape, texture, and vegetation-index features.
+7. Trains regression baselines.
+8. Saves metrics, predictions, plots, and model files.
+
+## Current Data Columns
+
+The final workbook includes:
+
+```text
+Leaf nitrogen concentration
+Stem nitrogen concentration
+Grain nitrogen concentration
+Leaf biomass
+Stem biomass
+Grain biomass
+Total plant biomass
+Leaf nitrogen content
+Stem nitrogen content
+Grain nitrogen content
+TotalN
+NUtE
+```
+
+By default, the project predicts `Leaf nitrogen concentration`. To train another
+target, pass `--target`, for example:
+
+```powershell
+python run_baseline.py --target "TotalN" --view R3 --plant 1 --fast
+python run_baseline.py --target "Stem nitrogen concentration" --view R3 --plant 1 --fast
+```
+
+## Current Main Result
+
+Current strongest view/plant:
+
+```text
+R3 / PL1
+```
+
+Current enhanced fixed-test five-fold result:
+
+```text
+feature_set = enhanced all
+model pool = stable tree models + BayesianRidge + hybrid_vote
+RMSE = 0.224
+R2 = 0.190
+```
+
+Hybrid five-fold ensemble:
+
+```text
+RMSE = 0.222
+R2 = 0.201
+```
+
+Previous fixed-test five-fold result:
+
+```text
+feature_set = all
+RMSE = 0.228
+R2 = 0.159
+```
+
+Best single-split feature subset:
+
+```text
+feature_set = color_texture
+RMSE = 0.224
+R2 = 0.258
+```
+
+Five-fold ensemble:
+
+```text
+RMSE = 0.226
+R2 = 0.172
+```
+
+Multi-image aggregate enhanced mode:
+
+```text
+all views/plants, all features
+RMSE = 0.225
+R2 = 0.182
+```
+
+Final local demo model:
+
+```text
+outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote/model_bundle.joblib
+```
+
+CNN comparison baseline:
+
+```text
+TinyCNN / R3 / PL1 / fold_1 / raw 128
+RMSE = 0.238
+R2 = 0.085
+```
+
+Full results are in:
+
+```text
+EXPERIMENT_RESULTS.md
+reports/final_report_draft.md
+```
+
+## Project Files
+
+```text
+check_dataset.py                    Check image/label matching
+run_baseline.py                     Train one traditional ML baseline
+run_experiments.py                  Run view/plant or feature experiments
+make_splits.py                      Create leakage-safe train/val/test fold CSVs
+run_split_folds.py                  Train and evaluate on precomputed fold CSVs
+analyze_predictions.py              Residual analysis and five-fold prediction ensemble
+run_group_aggregate_folds.py        Multi-image aggregate five-fold experiment
+run_cnn.py                          Train one CNN image-regression baseline
+predict_image.py                    Predict new image(s) with a saved model
+demo_app.py                         Local browser upload/prediction demo
+make_final_report.py                Chinese report draft generator
+RUN_COMMANDS.md                     Command cheat sheet
+
+corn_nitrogen_ai/metadata.py        Dataset scanning and label matching
+corn_nitrogen_ai/features.py        Image mask and feature extraction
+corn_nitrogen_ai/splits.py          Leakage-safe split generation
+corn_nitrogen_ai/train_ml.py        Traditional ML baseline training
+corn_nitrogen_ai/run_experiments.py Batch experiment runner
+corn_nitrogen_ai/run_split_folds.py Five-fold train/val/test runner
+corn_nitrogen_ai/analyze_predictions.py Residual and ensemble analysis
+corn_nitrogen_ai/train_group_aggregate.py Multi-image aggregate model
+corn_nitrogen_ai/run_group_aggregate_folds.py Multi-image aggregate runner
+corn_nitrogen_ai/train_cnn.py       CNN baseline
+corn_nitrogen_ai/predict.py         Prediction helper
+```

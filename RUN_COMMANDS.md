@@ -1,0 +1,254 @@
+# Useful Commands
+
+## Check Dataset
+
+```powershell
+python -B check_dataset.py
+```
+
+The project now auto-detects the most complete phenotype workbook and should use:
+
+```text
+表型数据最终版.xlsx
+target = Leaf nitrogen concentration
+```
+
+## Run Best Single Baseline
+
+```powershell
+python -B run_baseline.py --view R3 --plant 1 --feature-set color_texture --fast --output-dir outputs/baselines/leaf_nitrogen_concentration/r3_pl1_color_texture
+```
+
+## Run View And Plant Experiments
+
+```powershell
+python -B run_experiments.py --views R1 R3 V5 V10 --plants 1 2 --fast --output-root outputs/experiments
+```
+
+## Run Feature Ablation
+
+```powershell
+python -B run_experiments.py --views R3 --plants 1 --feature-sets color vegetation shape texture color_vegetation color_shape color_texture all --fast --output-root outputs/experiments_ablation
+```
+
+## Make 75/15/10 Five-Fold Splits
+
+```powershell
+python -B make_splits.py --n-folds 5 --train-ratio 0.75 --val-ratio 0.15 --test-ratio 0.10 --group-col group_plot_rep_n --test-mode fixed --output-dir outputs/splits/leaf_nitrogen_concentration_75_15_10
+```
+
+## Run Five-Fold Validation
+
+```powershell
+python -B run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --fast --features-csv outputs/experiments/leaf_nitrogen_concentration/_feature_cache/features__view_r3__plant_1__limit_all__seed_42.csv --output-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration
+```
+
+## Run Hybrid Single-Image Validation
+
+This uses the expanded image features and the current stable model pool,
+including `tree_vote`, feature-selected BayesianRidge, and `hybrid_vote`.
+
+```powershell
+python -B run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration_hybrid_vote
+```
+
+Current hybrid result:
+
+```text
+R3 / PL1 / enhanced all features + hybrid_vote: MAE 0.170, RMSE 0.224, R2 0.190
+```
+
+Current calibrated fold-ensemble result:
+
+```text
+R3 / PL1 / calibrated five-fold ensemble: MAE 0.168, RMSE 0.221, R2 0.207
+```
+
+## Optional Optimization Experiments
+
+These are experimental switches. They keep the fixed 10% test set and fit
+feature selection inside each fold on train only. Current results did not beat
+the main model, so they are not the default demo model.
+
+```powershell
+python -B run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --feature-selection mi --mi-threshold 0.01 --mi-min-features 56 --output-root outputs/optimization/mi_feature_selection
+```
+
+```powershell
+python -B run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --feature-selection rf_importance --rf-selection-threshold median --output-root outputs/optimization/rf_feature_selection
+```
+
+```powershell
+python -B run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --include-stacking --output-root outputs/optimization/stacking_candidate
+```
+
+```powershell
+python -B run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --include-calibration --output-root outputs/optimization/calibration_candidate
+python -B analyze_predictions.py --fold-root outputs/optimization/calibration_candidate/view_r3__plant_1__feature_all --output-dir outputs/optimization/calibration_candidate_analysis
+python -B make_fold_ensemble_model.py --fold-root outputs/optimization/calibration_candidate/view_r3__plant_1__feature_all --output-dir outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble
+```
+
+## Train Legacy Single Demo Model
+
+This is the older single-bundle demo model trained on all selected R3 / PL1
+samples. The current default demo model is the calibrated fold ensemble above.
+
+```powershell
+python -B train_final_model.py --view R3 --plant 1 --feature-set all --model-name hybrid_vote --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-dir outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote
+```
+
+## Analyze Residuals And Ensemble
+
+```powershell
+python -B analyze_predictions.py --fold-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration/view_r3__plant_1__feature_all --output-dir outputs/analysis/leaf_nitrogen_r3_pl1_all_ensemble
+```
+
+Enhanced residual and ensemble analysis:
+
+```powershell
+python -B analyze_predictions.py --fold-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration_hybrid_vote/view_r3__plant_1__feature_all --output-dir outputs/analysis/leaf_nitrogen_r3_pl1_hybrid_vote_ensemble
+```
+
+Current enhanced ensemble result:
+
+```text
+MAE 0.169, RMSE 0.222, R2 0.201
+```
+
+## Run Multi-Image Aggregate Five-Fold
+
+```powershell
+python -B run_group_aggregate_folds.py --feature-set all --fast --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --feature-cache-dir outputs/experiments/leaf_nitrogen_concentration/_feature_cache --output-root outputs/group_aggregate_five_fold/leaf_nitrogen_all_views_plants
+```
+
+## Run Unseen-Variety Split
+
+```powershell
+python -B run_experiments.py --views R3 --plants 1 --feature-sets color_texture all --fast --group-col group_variety --output-root outputs/experiments_variety_split
+```
+
+## Run CNN Baseline
+
+```powershell
+python -B run_cnn.py --view R3 --plant 1 --model tiny_cnn --epochs 12 --batch-size 16 --image-size 128 --lr 0.0001 --image-mode raw --split-csv outputs/splits/leaf_nitrogen_concentration_75_15_10/fold_1.csv --fold-id fold_1 --output-dir outputs/cnn/leaf_nitrogen_r3_pl1_tiny_fold1_raw_img128_lr1e4
+```
+
+## Generate Report Figures
+
+```powershell
+python -B make_report_figures.py
+```
+
+## Generate Chinese Report Draft
+
+```powershell
+python -B make_final_report.py
+```
+
+## Start Full Project Workbench
+
+This keeps `demo_app.py` unchanged and starts the richer presentation app with
+overview, single/batch prediction, experiment tables, method notes, and file
+references.
+
+```powershell
+python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8770
+```
+
+You can also double-click:
+
+```text
+start_full_demo.bat
+```
+
+## Train And Run Nitrogen Level Classifier
+
+This keeps the current regression demos unchanged and adds a separate
+low/medium/high screening experiment.
+
+Measured leaf nitrogen concentration tertiles:
+
+```powershell
+python -B nitrogen_level_classifier.py train --output-dir outputs/nitrogen_level_classifier/r3_pl1_quantile
+```
+
+Optimized true concentration level search:
+
+```powershell
+python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_optimization
+python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svc_tuning --feature-sets color color_texture color_vegetation_texture all --models svc_rbf_c05 svc_rbf_c1 svc_rbf_c2 svc_rbf_c3 svc_rbf_c5 svc_rbf_c10
+python -B optimize_true_nitrogen_levels_from_regression.py --output-dir outputs/nitrogen_level_classifier/true_level_regression_cutoffs_smoke --feature-sets color color_texture all --models ridge select60_bayesian gradient_boosting tree_vote svr_rbf
+python -B ensemble_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svm_ensemble
+```
+
+Current optimized true-level result:
+
+```text
+R3 / PL1 / validation-selected top-4 SVM hard-vote ensemble:
+Accuracy 0.521, balanced accuracy 0.516, Macro-F1 0.513
+```
+
+Nitrogen treatment state, mapping `0N/LN/HN` to low/medium/high:
+
+```powershell
+python -B nitrogen_level_classifier.py train --label-mode treatment --output-dir outputs/nitrogen_level_classifier/r3_pl1_treatment
+```
+
+Run the separate level-classification demo:
+
+```powershell
+python -B nitrogen_level_demo_app.py --host 127.0.0.1 --port 8772 --open-browser
+```
+
+You can also double-click:
+
+```text
+start_level_demo.bat
+```
+
+## Start Local Chinese Demo
+
+```powershell
+python -B demo_app.py --host 127.0.0.1 --port 8765 --open-browser
+```
+
+Keep this terminal window open, then open:
+
+```text
+http://127.0.0.1:8765
+```
+
+Demo default model:
+
+```text
+outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble/model_bundle.joblib
+```
+
+You can also double-click:
+
+```text
+start_demo.bat
+```
+
+If the browser does not open automatically:
+
+1. Make sure the terminal shows `Demo running at http://127.0.0.1:8765`.
+2. Do not close that terminal window while using the demo.
+3. Manually paste `http://127.0.0.1:8765` into Chrome or Edge.
+4. If port 8765 is occupied, run another port:
+
+```powershell
+python -B demo_app.py --host 127.0.0.1 --port 8766
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8766
+```

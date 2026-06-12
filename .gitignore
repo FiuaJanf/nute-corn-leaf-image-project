@@ -1,0 +1,30 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+
+.venv/
+venv/
+env/
+
+# Large/raw data and generated experiment artifacts
+outputs/
+image/
+重复一/
+_torch_cache/
+
+# Generated report render previews
+deliverables/rendered_report*/
+
+# Generated binary deliverables; force-add final copies only if needed.
+deliverables/*.pptx
+deliverables/*.docx
+
+# Model/checkpoint/cache binaries
+*.joblib
+*.pt
+*.pth
+*.rar
+*.zip
+
+重复一.rar

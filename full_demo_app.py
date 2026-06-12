@@ -1,0 +1,1257 @@
+"""Full local web app for the corn leaf nitrogen project.
+
+Run:
+
+    python -B full_demo_app.py --open-browser
+
+Then open:
+
+    http://127.0.0.1:8770
+
+This app keeps the lightweight demo_app.py unchanged and adds a richer project
+dashboard for presentation: overview, single/batch prediction, experiment
+tables, method notes, and code/file references.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import html
+import json
+import os
+import tempfile
+import threading
+import time
+import webbrowser
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs, urlparse
+
+import cv2
+import numpy as np
+import pandas as pd
+
+os.environ.setdefault("LOKY_MAX_CPU_COUNT", "1")
+
+from demo_app import (  # noqa: E402
+    DEFAULT_MODEL,
+    display_feature_name,
+    display_feature_set,
+    display_target_name,
+    image_to_data_uri,
+    mask_overlay_data_uri,
+    predict_image,
+)
+from corn_nitrogen_ai.features import imread_any, make_leaf_mask  # noqa: E402
+
+
+APP_TITLE = "玉米叶片氮浓度估计工作台"
+DEFAULT_PORT = 8770
+UPLOAD_LIMIT = 12
+
+REPORT_FIGURES = {
+    "view_plant_rmse.png": "视角 / 植株位置 RMSE 对比",
+    "view_plant_r2.png": "视角 / 植株位置 R² 对比",
+    "feature_ablation_rmse.png": "特征消融 RMSE 对比",
+    "feature_ablation_r2.png": "特征消融 R² 对比",
+    "variety_split_rmse.png": "未见品种划分 RMSE",
+    "cnn_rmse.png": "CNN 对照实验 RMSE",
+}
+
+CSV_PATHS = {
+    "split_metadata": Path("outputs/splits/leaf_nitrogen_concentration_75_15_10/metadata_for_splitting.csv"),
+    "split_summary": Path("outputs/splits/leaf_nitrogen_concentration_75_15_10/split_summary.csv"),
+    "hybrid_fold": Path(
+        "outputs/five_fold_75_15_10_leaf_nitrogen_concentration_hybrid_vote/"
+        "view_r3__plant_1__feature_all/five_fold_summary.csv"
+    ),
+    "hybrid_aggregate": Path(
+        "outputs/five_fold_75_15_10_leaf_nitrogen_concentration_hybrid_vote/"
+        "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
+    ),
+    "calibrated_analysis": Path("outputs/optimization/calibration_candidate_analysis/analysis_summary.json"),
+    "view_summary": Path("outputs/experiments/leaf_nitrogen_concentration/summary.csv"),
+    "ablation_summary": Path("outputs/experiments_ablation/leaf_nitrogen_concentration/summary.csv"),
+    "variety_summary": Path("outputs/experiments_variety_split/leaf_nitrogen_concentration/summary.csv"),
+    "nitrogen_metrics": Path("outputs/optimization/calibration_candidate_analysis/metrics_by_nitrogen.csv"),
+}
+
+COLUMN_LABELS = {
+    "stat": "统计",
+    "fold": "折数",
+    "view": "视角",
+    "plant": "植株",
+    "feature_set": "特征集合",
+    "feature_count": "特征数",
+    "model": "模型",
+    "best_model_by_val": "验证集最优",
+    "best_model_by_summary": "最优模型",
+    "mae": "MAE",
+    "rmse": "RMSE",
+    "r2": "R²",
+    "val_rmse": "验证 RMSE",
+    "nitrogen": "氮处理",
+    "n": "数量",
+    "bias": "偏差",
+    "train_rows": "训练图片",
+    "val_rows": "验证图片",
+    "test_rows": "测试图片",
+    "train_groups": "训练分组",
+    "val_groups": "验证分组",
+    "test_groups": "测试分组",
+    "leaking_group_count": "泄漏分组数",
+    "experiment": "实验",
+    "image_mode": "图像模式",
+    "image_size": "图像尺寸",
+    "best_epoch": "最佳轮次",
+}
+
+
+STYLE = """
+:root {
+  --ink: #172326;
+  --muted: #5d6e72;
+  --line: #d9e2df;
+  --panel: #ffffff;
+  --wash: #f5f7f5;
+  --accent: #176b5d;
+  --accent-strong: #0d5148;
+  --accent-soft: #e4f1ed;
+  --gold: #a46618;
+  --gold-soft: #fff4df;
+  --blue: #2d6288;
+  --blue-soft: #e8f1f7;
+  --orange: #a65316;
+  --orange-soft: #fff0e5;
+  --steel: #445a70;
+  --steel-soft: #e8eef3;
+  --danger: #8a1f11;
+  --danger-soft: #fff2ef;
+  --shadow: 0 14px 36px rgba(24, 43, 47, 0.09);
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  font-family: "Microsoft YaHei", "PingFang SC", "Noto Sans CJK SC", Arial, sans-serif;
+  color: var(--ink);
+  background:
+    linear-gradient(180deg, #edf4f1 0, #f7f8f6 250px, #f7f8f6 100%);
+}
+a {
+  color: var(--accent-strong);
+  text-decoration: none;
+}
+.shell {
+  width: min(1240px, calc(100vw - 36px));
+  margin: 22px auto 48px;
+}
+.topbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 20px;
+  padding: 22px 24px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 6px solid var(--accent);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+h1 {
+  margin: 0 0 8px;
+  font-size: 30px;
+  line-height: 1.2;
+  letter-spacing: 0;
+}
+.subtitle {
+  color: var(--muted);
+  line-height: 1.6;
+  max-width: 820px;
+}
+.status-pill {
+  min-width: 150px;
+  text-align: center;
+  padding: 9px 12px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 700;
+}
+.nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 0;
+}
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 8px 12px 9px;
+  border: 1px solid var(--line);
+  border-bottom: 2px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: #2d4549;
+  font-size: 14px;
+  font-weight: 700;
+}
+.nav a.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+  border-bottom-color: var(--accent-strong);
+  box-shadow: inset 0 -2px 0 rgba(255, 255, 255, 0.28);
+}
+.value-line {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid #cfe0dc;
+  border-radius: 8px;
+  background: #fbfdfc;
+  color: #243d40;
+  font-size: 18px;
+  line-height: 1.45;
+  font-weight: 700;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 18px;
+}
+.metric {
+  min-height: 104px;
+  padding: 16px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 22px rgba(24, 43, 47, 0.06);
+}
+.metric b {
+  display: block;
+  font-size: 26px;
+  line-height: 1.1;
+  margin: 4px 0 7px;
+  color: var(--accent-strong);
+}
+.metric span {
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 18px;
+  align-items: start;
+  margin-top: 18px;
+}
+.panel {
+  padding: 22px;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(24, 43, 47, 0.06);
+}
+.panel + .panel {
+  margin-top: 18px;
+}
+.section-title {
+  margin: 0 0 14px;
+  font-size: 18px;
+  line-height: 1.35;
+}
+.muted {
+  color: var(--muted);
+  line-height: 1.65;
+}
+.upload-zone {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: end;
+}
+label {
+  display: block;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+input[type=file] {
+  width: 100%;
+  min-height: 48px;
+  padding: 10px;
+  border: 1px solid #bfd0cc;
+  border-radius: 6px;
+  background: #fff;
+}
+input[type=file]::file-selector-button {
+  margin-right: 12px;
+  border: 0;
+  border-radius: 5px;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  padding: 8px 12px;
+  font-weight: 700;
+  cursor: pointer;
+}
+button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  padding: 12px 18px;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  box-shadow: 0 8px 18px rgba(23, 107, 93, 0.18);
+}
+button:hover {
+  background: var(--accent-strong);
+}
+.workflow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.step {
+  min-height: 120px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.step strong {
+  display: block;
+  margin-bottom: 8px;
+}
+.notice {
+  padding: 14px 16px;
+  border: 1px solid #e6c995;
+  border-radius: 8px;
+  background: var(--gold-soft);
+  color: #5f4012;
+  line-height: 1.6;
+}
+.upload-warning {
+  margin-top: 12px;
+  border-color: #ddb977;
+  background: #fff8eb;
+}
+.error {
+  border-color: #f0c8bf;
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+.result-grid {
+  display: grid;
+  grid-template-columns: 320px minmax(0, 1fr);
+  gap: 18px;
+  align-items: start;
+}
+.score-box {
+  padding: 18px;
+  border-radius: 8px;
+  border: 1px solid #cbe4dd;
+  background: var(--accent-soft);
+}
+.score-box.low {
+  border-color: #cbe4dd;
+  background: var(--accent-soft);
+}
+.score-box.mid {
+  border-color: #c9d9e5;
+  background: var(--blue-soft);
+}
+.score-box.high {
+  border-color: #e9c6ad;
+  background: var(--orange-soft);
+}
+.score {
+  margin: 10px 0 4px;
+  font-size: 48px;
+  font-weight: 700;
+  line-height: 1;
+  color: var(--accent-strong);
+}
+.score-box.mid .score {
+  color: var(--blue);
+}
+.score-box.high .score {
+  color: var(--orange);
+}
+.range-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  margin-top: 10px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.72);
+  color: #243d40;
+  font-size: 13px;
+  font-weight: 700;
+}
+.preview-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+img {
+  display: block;
+  max-width: 100%;
+  border-radius: 6px;
+  border: 1px solid var(--line);
+  background: #111;
+}
+.figures {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+.figure-label {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+  color: #23383c;
+  font-weight: 700;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: 10px;
+  font-size: 14px;
+}
+th, td {
+  border-bottom: 1px solid #e6eeec;
+  padding: 9px 8px;
+  text-align: left;
+  vertical-align: top;
+  line-height: 1.45;
+}
+th {
+  color: #2d4549;
+  background: #f8fbfa;
+  font-weight: 700;
+}
+td.num {
+  font-variant-numeric: tabular-nums;
+}
+.two-col {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+.reason-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.reason-card {
+  min-height: 128px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.reason-card b {
+  display: block;
+  margin-bottom: 8px;
+  color: #263d41;
+}
+.download-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: center;
+}
+.download-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: #fff;
+  border: 1px solid #d9bd84;
+  color: #5f4012;
+  font-weight: 700;
+  white-space: nowrap;
+}
+.code {
+  display: block;
+  overflow-x: auto;
+  padding: 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: #f8fbfa;
+  color: #172326;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+  line-height: 1.55;
+}
+.file-list td:first-child {
+  width: 260px;
+  font-family: Consolas, "Courier New", monospace;
+  font-size: 13px;
+}
+.footer-note {
+  margin-top: 18px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.6;
+}
+@media (max-width: 980px) {
+  .topbar, .layout, .result-grid, .upload-zone, .two-col, .download-row { display: block; }
+  .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .workflow, .figures, .preview-grid, .reason-grid { grid-template-columns: 1fr; }
+  .status-pill { margin-top: 14px; }
+  button { margin-top: 12px; width: 100%; }
+}
+@media (max-width: 600px) {
+  .shell { width: min(100vw - 24px, 1240px); margin-top: 12px; }
+  .topbar, .panel { padding: 18px; }
+  h1 { font-size: 24px; }
+  .metrics { grid-template-columns: 1fr; }
+  .score { font-size: 42px; }
+}
+"""
+
+
+def fmt(value: object, digits: int = 3) -> str:
+    if value is None:
+        return "NA"
+    try:
+        if pd.isna(value):
+            return "NA"
+    except TypeError:
+        pass
+    if isinstance(value, (int, np.integer)):
+        return str(int(value))
+    if isinstance(value, (float, np.floating)):
+        return f"{float(value):.{digits}f}"
+    text = str(value)
+    return text if text else "NA"
+
+
+def nitrogen_band(value: float) -> tuple[str, str]:
+    if value < 1.0:
+        return "low", "偏低区间"
+    if value < 1.8:
+        return "mid", "常见区间"
+    return "high", "偏高区间"
+
+
+def esc(value: object) -> str:
+    return html.escape(fmt(value, digits=3))
+
+
+def read_csv(path: Path) -> pd.DataFrame | None:
+    if not path.exists():
+        return None
+    try:
+        return pd.read_csv(path)
+    except Exception:
+        return None
+
+
+def read_json(path: Path) -> dict[str, object] | None:
+    if not path.exists():
+        return None
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+
+def dataset_stats() -> dict[str, str]:
+    df = read_csv(CSV_PATHS["split_metadata"])
+    if df is None or df.empty:
+        return {
+            "images": "9896",
+            "groups": "1259",
+            "varieties": "200",
+            "target_range": "0.620-2.280",
+            "views": "R1/R3/V5/V10",
+        }
+    target = pd.to_numeric(df.get("target"), errors="coerce")
+    return {
+        "images": str(len(df)),
+        "groups": str(df["group_plot_rep_n"].nunique()) if "group_plot_rep_n" in df else "NA",
+        "varieties": str(df["variety"].nunique()) if "variety" in df else "NA",
+        "target_range": f"{target.min():.3f}-{target.max():.3f}" if target.notna().any() else "NA",
+        "views": " / ".join(sorted(df["view"].astype(str).unique())) if "view" in df else "NA",
+    }
+
+
+def hybrid_metrics() -> dict[str, float]:
+    analysis = read_json(CSV_PATHS["calibrated_analysis"])
+    if analysis and isinstance(analysis.get("overall"), dict):
+        overall = analysis["overall"]
+        return {
+            "mae": float(overall.get("mae", 0.168)),
+            "rmse": float(overall.get("rmse", 0.221)),
+            "r2": float(overall.get("r2", 0.207)),
+        }
+    agg = read_csv(CSV_PATHS["hybrid_aggregate"])
+    if agg is not None and not agg.empty:
+        mean = agg[agg["stat"].astype(str).str.lower() == "mean"]
+        if not mean.empty:
+            row = mean.iloc[0]
+            return {
+                "mae": float(row.get("mae", 0.170)),
+                "rmse": float(row.get("rmse", 0.224)),
+                "r2": float(row.get("r2", 0.190)),
+            }
+    return {"mae": 0.168, "rmse": 0.221, "r2": 0.207}
+
+
+def collect_cnn_summaries(root: Path = Path("outputs/cnn")) -> pd.DataFrame | None:
+    rows: list[dict[str, object]] = []
+    for path in sorted(root.rglob("run_summary.json")):
+        data = read_json(path)
+        if not data:
+            continue
+        rows.append(
+            {
+                "experiment": path.parent.name,
+                "model": data.get("model"),
+                "image_mode": data.get("image_mode"),
+                "image_size": data.get("image_size"),
+                "best_epoch": data.get("best_epoch"),
+                "mae": data.get("best_test_mae"),
+                "rmse": data.get("best_test_rmse"),
+                "r2": data.get("best_test_r2"),
+            }
+        )
+    return pd.DataFrame(rows) if rows else None
+
+
+def html_table(
+    df: pd.DataFrame | None,
+    columns: list[str],
+    *,
+    max_rows: int = 8,
+    sort_by: str | None = None,
+) -> str:
+    if df is None or df.empty:
+        return '<div class="notice error">没有找到对应结果文件。</div>'
+    data = df.copy()
+    keep = [col for col in columns if col in data.columns]
+    if not keep:
+        return '<div class="notice error">结果文件存在，但没有可展示的列。</div>'
+    if sort_by and sort_by in data.columns:
+        data[sort_by] = pd.to_numeric(data[sort_by], errors="coerce")
+        data = data.sort_values(sort_by)
+    data = data[keep].head(max_rows)
+    headers = "".join(f"<th>{html.escape(COLUMN_LABELS.get(col, col))}</th>" for col in keep)
+    rows = []
+    for _, row in data.iterrows():
+        cells = []
+        for col in keep:
+            value = row[col]
+            numeric = isinstance(value, (int, float, np.integer, np.floating)) and not pd.isna(value)
+            cls = ' class="num"' if numeric else ""
+            cells.append(f"<td{cls}>{esc(value)}</td>")
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+    return f"<table><thead><tr>{headers}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
+
+
+def nav(active: str) -> str:
+    items = [
+        ("overview", "/", "项目总览"),
+        ("predict", "/predict", "图片预测"),
+        ("experiments", "/experiments", "实验结果"),
+        ("methods", "/methods", "方法解释"),
+        ("files", "/files", "代码文件"),
+    ]
+    links = []
+    for key, href, label in items:
+        cls = "active" if key == active else ""
+        links.append(f'<a class="{cls}" href="{href}">{label}</a>')
+    return '<nav class="nav">' + "".join(links) + "</nav>"
+
+
+def page_shell(active: str, content: str) -> bytes:
+    metrics = hybrid_metrics()
+    doc = f"""<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{APP_TITLE}</title>
+  <style>{STYLE}</style>
+</head>
+<body>
+  <main class="shell">
+    <header class="topbar">
+      <div>
+        <h1>{APP_TITLE}</h1>
+        <div class="subtitle">
+          用标准化玉米叶片 RGB 图片估计叶片氮浓度，并把数据、模型和评估过程放在同一个本地页面里。
+        </div>
+        {nav(active)}
+      </div>
+      <div class="status-pill">当前 RMSE {metrics["rmse"]:.3f}<br>R² {metrics["r2"]:.3f}</div>
+    </header>
+    {content}
+    <div class="footer-note">
+      本应用读取本地模型和实验结果文件，定位为课程项目展示与研究原型，不替代实验室化学测定。
+    </div>
+  </main>
+</body>
+</html>"""
+    return doc.encode("utf-8")
+
+
+def upload_form(compact: bool = False) -> str:
+    title = "" if compact else '<h2 class="section-title">上传图片预测</h2>'
+    help_text = (
+        "支持单张或批量上传。推荐输入为叶片完整、曝光稳定的 R3 / PL1 风格图片。"
+    )
+    return f"""
+<form method="post" action="/predict" enctype="multipart/form-data">
+  {title}
+  <div class="upload-zone">
+    <div>
+      <label for="images">选择玉米叶片图片</label>
+      <input id="images" name="images" type="file" accept="image/*" multiple required>
+      <div class="muted">{help_text}</div>
+      <div class="notice upload-warning">
+        当前 mask 提取按黑色背景图片设计。非黑色背景或杂乱背景可能导致叶片区域识别错误，预测值会明显不稳定。
+      </div>
+    </div>
+    <button type="submit">开始预测</button>
+  </div>
+</form>
+"""
+
+
+def overview_page() -> bytes:
+    stats = dataset_stats()
+    metrics = hybrid_metrics()
+    cards = [
+        ("有效图片", stats["images"], "包含不同视角和 PL1 / PL2 重复拍摄"),
+        ("生物学分组", stats["groups"], "按 plot + rep + nitrogen 分组划分"),
+        ("品种数量", stats["varieties"], "覆盖约 200 个玉米品种"),
+        ("氮浓度范围", stats["target_range"], "来自表型 Excel 的真实标签"),
+        ("主模型 R²", f"{metrics['r2']:.3f}", "约解释 20% 叶片氮浓度变异"),
+    ]
+    metrics_html = "".join(
+        f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
+        for label, value, note in cards
+    )
+    content = f"""
+<section class="metrics">{metrics_html}</section>
+<section class="value-line">
+  从一张标准化玉米叶片照片出发，完成 mask 提取、特征计算、模型估计和结果解释。
+</section>
+<section class="layout">
+  <div>
+    <section class="panel">
+      <h2 class="section-title">快速预测入口</h2>
+      {upload_form(compact=True)}
+    </section>
+    <section class="panel">
+      <h2 class="section-title">项目流程</h2>
+      <div class="workflow">
+        <div class="step"><strong>1. 数据匹配</strong><div class="muted">从文件名解析 plot、重复、氮处理、视角和植株编号，并和表型数据合并。</div></div>
+        <div class="step"><strong>2. 无泄漏划分</strong><div class="muted">以 `plot_id + rep + nitrogen` 为分组键，固定 75% / 15% / 10% 测试策略。</div></div>
+        <div class="step"><strong>3. 图像特征</strong><div class="muted">基于叶片 mask 提取颜色、植被指数、形态、纹理和黄化比例等特征。</div></div>
+        <div class="step"><strong>4. 模型展示</strong><div class="muted">使用校准五折集成模型做本地预测，并展示 mask、特征和参考精度。</div></div>
+      </div>
+    </section>
+  </div>
+  <aside class="panel">
+    <h2 class="section-title">当前结论</h2>
+    <div class="notice">
+      主模型适合课程展示和趋势筛查。R²≈0.20 说明模型捕捉到一部分叶色和纹理中的氮素信号，
+      但还不是精确定量检测工具。
+    </div>
+    <table>
+      <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
+      <tr><th>五折 MAE</th><td>{metrics["mae"]:.3f}</td></tr>
+      <tr><th>五折 RMSE</th><td>{metrics["rmse"]:.3f}</td></tr>
+      <tr><th>五折 R²</th><td>{metrics["r2"]:.3f}</td></tr>
+    </table>
+  </aside>
+</section>
+"""
+    return page_shell("overview", content)
+
+
+def image_preview_data_uri(image_path: Path) -> str:
+    bgr = imread_any(image_path)
+    return image_to_data_uri(bgr)
+
+
+def make_mask_stats(image_path: Path) -> dict[str, float]:
+    bgr = imread_any(image_path)
+    mask = make_leaf_mask(bgr)
+    h, w = mask.shape[:2]
+    area = float((mask > 0).sum())
+    return {
+        "mask_area_px": area,
+        "mask_ratio": area / float(max(h * w, 1)),
+    }
+
+
+def save_upload(data: bytes, filename: str, upload_dir: Path) -> Path:
+    suffix = Path(filename).suffix.lower()
+    if suffix not in {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}:
+        suffix = ".jpg"
+    with tempfile.NamedTemporaryFile(delete=False, suffix=suffix, dir=upload_dir) as f:
+        f.write(data)
+        return Path(f.name)
+
+
+def result_page(results: list[dict[str, object]], csv_path: Path | None = None) -> bytes:
+    first = results[0]
+    original_uri, overlay_uri = mask_overlay_data_uri(Path(first["path"]))
+    score = float(first["prediction"])
+    band_class, band_label = nitrogen_band(score)
+    feature_rows = "".join(
+        f"<tr><td>{html.escape(display_feature_name(name))}</td><td class='num'>{value:.5f}</td></tr>"
+        for name, value in first["feature_preview"]
+    )
+    if not feature_rows:
+        feature_rows = "<tr><td colspan='2'>暂无特征预览</td></tr>"
+
+    rows = []
+    for item in results:
+        rows.append(
+            "<tr>"
+            f"<td>{html.escape(str(item['filename']))}</td>"
+            f"<td class='num'>{float(item['prediction']):.3f}</td>"
+            f"<td>{html.escape(display_target_name(str(item['target_column'])))}</td>"
+            f"<td>{html.escape(str(item['model']))}</td>"
+            f"<td class='num'>{float(item['mask_ratio']) * 100:.1f}%</td>"
+            "</tr>"
+        )
+    csv_note = ""
+    if csv_path is not None:
+        download_href = f"/download?file={html.escape(csv_path.name)}"
+        csv_note = (
+            '<div class="notice download-row">'
+            f'<span>批量结果已保存：{html.escape(str(csv_path))}</span>'
+            f'<a class="download-link" href="{download_href}">下载 CSV</a>'
+            "</div>"
+        )
+    content = f"""
+<section class="panel">
+  <div class="result-grid">
+    <div>
+      <h2 class="section-title">预测结果</h2>
+      <div class="score-box {band_class}">
+        <div class="muted">首张图片：{html.escape(str(first["filename"]))}</div>
+        <div class="score">{score:.3f}</div>
+        <div class="muted">{html.escape(display_target_name(str(first["target_column"])))}，单位与表型 Excel 保持一致</div>
+        <div class="range-badge">{band_label}</div>
+      </div>
+      <table>
+        <tr><th>使用模型</th><td>{html.escape(str(first["model"]))}</td></tr>
+        <tr><th>特征集合</th><td>{html.escape(display_feature_set(str(first["feature_set"])))}</td></tr>
+        <tr><th>参考精度</th><td>校准五折集成 RMSE 0.221，R² 0.207</td></tr>
+      </table>
+      <div class="muted">R²≈0.20 表示模型能解释约 20% 的叶片氮浓度变异，适合趋势判断。</div>
+    </div>
+    <div class="preview-grid">
+      <div><label>原始图片</label><img src="{original_uri}" alt="原始图片"></div>
+      <div><label>叶片 mask 预览</label><img src="{overlay_uri}" alt="叶片 mask 预览"></div>
+    </div>
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">本次上传结果</h2>
+  <table>
+    <thead><tr><th>文件名</th><th>预测氮浓度</th><th>目标变量</th><th>模型</th><th>mask 占比</th></tr></thead>
+    <tbody>{''.join(rows)}</tbody>
+  </table>
+  {csv_note}
+</section>
+<section class="panel">
+  <h2 class="section-title">首张图片特征预览</h2>
+  <table>{feature_rows}</table>
+</section>
+"""
+    return page_shell("predict", content)
+
+
+def predict_page(message: str = "") -> bytes:
+    msg = f'<section class="panel"><div class="notice error">{html.escape(message)}</div></section>' if message else ""
+    content = f"""
+{msg}
+<section class="panel">
+  {upload_form(compact=False)}
+</section>
+<section class="panel">
+  <h2 class="section-title">预测说明</h2>
+  <div class="two-col">
+    <div class="muted">
+      上传后会调用最终保存的 `calibrated_fold_ensemble` 模型。系统会先生成叶片前景 mask，
+      再提取颜色、植被指数、形态、纹理、黄化比例等特征，最后输出叶片氮浓度估计值。
+    </div>
+    <div class="notice">
+      建议一次批量上传不超过 {UPLOAD_LIMIT} 张图片。不同拍摄条件会影响结果，黑色背景和稳定曝光最接近训练数据。
+    </div>
+  </div>
+</section>
+"""
+    return page_shell("predict", content)
+
+
+def experiments_page() -> bytes:
+    current = hybrid_metrics()
+    view = read_csv(CSV_PATHS["view_summary"])
+    ablation = read_csv(CSV_PATHS["ablation_summary"])
+    variety = read_csv(CSV_PATHS["variety_summary"])
+    fold = read_csv(CSV_PATHS["hybrid_fold"])
+    aggregate = read_csv(CSV_PATHS["hybrid_aggregate"])
+    nitrogen = read_csv(CSV_PATHS["nitrogen_metrics"])
+    split = read_csv(CSV_PATHS["split_summary"])
+    cnn = collect_cnn_summaries()
+
+    figures = []
+    for name, label in REPORT_FIGURES.items():
+        path = Path("reports") / name
+        if path.exists():
+            figures.append(
+                f'<div><div class="figure-label">{html.escape(label)}<span class="muted">{html.escape(name)}</span></div>'
+                f'<img src="/asset?name={html.escape(name)}" alt="{html.escape(label)}"></div>'
+            )
+    figure_html = "".join(figures) if figures else '<div class="notice error">没有找到报告图片。</div>'
+    content = f"""
+<section class="panel">
+  <h2 class="section-title">当前默认模型</h2>
+  <table>
+    <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
+    <tr><th>MAE</th><td>{current["mae"]:.3f}</td></tr>
+    <tr><th>RMSE</th><td>{current["rmse"]:.3f}</td></tr>
+    <tr><th>R²</th><td>{current["r2"]:.3f}</td></tr>
+  </table>
+  <div class="muted">该结果来自验证集线性校准后的五折模型平均，提升较小，但目前是固定测试集上的最好结果。</div>
+</section>
+<section class="panel">
+  <h2 class="section-title">主模型五折结果</h2>
+  {html_table(aggregate, ["stat", "mae", "rmse", "r2"], max_rows=2)}
+  {html_table(fold, ["fold", "best_model_by_val", "val_rmse", "model", "mae", "rmse", "r2"], max_rows=5)}
+</section>
+<section class="panel">
+  <h2 class="section-title">结果图</h2>
+  <div class="figures">{figure_html}</div>
+</section>
+<section class="panel">
+  <h2 class="section-title">视角和植株位置对比</h2>
+  {html_table(view, ["view", "plant", "feature_set", "model", "mae", "rmse", "r2"], max_rows=8, sort_by="rmse")}
+</section>
+<section class="panel">
+  <h2 class="section-title">特征消融实验</h2>
+  {html_table(ablation, ["feature_set", "feature_count", "model", "mae", "rmse", "r2"], max_rows=8, sort_by="rmse")}
+</section>
+<section class="panel">
+  <h2 class="section-title">未见品种验证与氮处理误差</h2>
+  <div class="two-col">
+    <div>{html_table(variety, ["feature_set", "model", "mae", "rmse", "r2"], max_rows=4, sort_by="rmse")}</div>
+    <div>{html_table(nitrogen, ["nitrogen", "n", "mae", "rmse", "bias"], max_rows=4)}</div>
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">划分检查与 CNN 对照</h2>
+  <div class="two-col">
+    <div>{html_table(split, ["fold", "train_rows", "val_rows", "test_rows", "train_groups", "val_groups", "test_groups", "leaking_group_count"], max_rows=5)}</div>
+    <div>{html_table(cnn, ["experiment", "model", "image_mode", "image_size", "best_epoch", "mae", "rmse", "r2"], max_rows=5, sort_by="rmse")}</div>
+  </div>
+</section>
+"""
+    return page_shell("experiments", content)
+
+
+def methods_page() -> bytes:
+    content = """
+<section class="panel">
+  <h2 class="section-title">核心方法解释</h2>
+  <div class="workflow">
+    <div class="step"><strong>文件名解析</strong><div class="muted">从图片名中解析 R1/R3/V5/V10、PL1/PL2、plot、rep 和氮处理。</div></div>
+    <div class="step"><strong>标签匹配</strong><div class="muted">使用 `plot_id + rep + nitrogen` 将图片和表型 Excel 的叶片氮浓度合并。</div></div>
+    <div class="step"><strong>mask 提取</strong><div class="muted">在黑色背景假设下提取叶片前景，并用形态学操作清理噪声。</div></div>
+    <div class="step"><strong>模型评估</strong><div class="muted">固定测试集五折验证，验证集选模型，测试集只做最终评估。</div></div>
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">数据泄漏怎么控制</h2>
+  <div class="two-col">
+    <div class="muted">
+      主实验按 `group_plot_rep_n = plot_id + rep + nitrogen` 分组。这样同一生物学分组下的不同视角、
+      不同植株位置图片不会被拆到训练集和测试集两边。`leaking_group_count` 用来检查是否存在跨集合泄漏。
+    </div>
+    <div class="notice">
+      品种跨集合更准确地说是“品种泛化风险”，不是默认意义的数据泄漏。项目额外做了未见品种划分验证，
+      结果与主实验接近，说明当前瓶颈主要不是品种记忆。
+    </div>
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">为什么 R² 还不高</h2>
+  <div class="reason-grid">
+    <div class="reason-card"><b>RGB 信息有限</b><div class="muted">氮浓度受品种、生育期、光照和环境影响，RGB 只能看到其中一部分叶色信号。</div></div>
+    <div class="reason-card"><b>标签范围较窄</b><div class="muted">叶片氮浓度约 0.620-2.280，RMSE 0.22 已经接近标签变异的一部分。</div></div>
+    <div class="reason-card"><b>样本规模有限</b><div class="muted">有效生物学分组约 1259 个，单视角 R3 / PL1 样本约 1250 张，不适合训练大 CNN。</div></div>
+    <div class="reason-card"><b>特征存在冗余</b><div class="muted">`color_texture` 低维组合不比 all features 差，后续应优先做特征选择。</div></div>
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">后续优化方向</h2>
+  <div class="two-col">
+    <div class="muted">短期可以做特征选择、LightGBM / XGBoost、小规模参数搜索、纹理特征尺度优化和多图加权聚合。</div>
+    <div class="muted">长期如果能采集多光谱或高光谱数据，NDVI / NDRE 等波段特征通常会比 RGB 更适合氮素估计。</div>
+  </div>
+</section>
+"""
+    return page_shell("methods", content)
+
+
+def files_page() -> bytes:
+    rows = [
+        ("demo_app.py", "保留的轻量中文版 demo，适合快速上传一张图演示。"),
+        ("full_demo_app.py", "当前完整项目工作台，包含总览、预测、实验结果和方法说明。"),
+        ("corn_nitrogen_ai/features.py", "图片读取、叶片 mask、颜色/植被指数/形态/纹理特征提取。"),
+        ("corn_nitrogen_ai/splits.py", "75/15/10 分组划分和泄漏检测。"),
+        ("corn_nitrogen_ai/train_ml.py", "传统机器学习训练和模型选择。"),
+        ("corn_nitrogen_ai/run_split_folds.py", "固定测试集五折验证。"),
+        ("corn_nitrogen_ai/train_cnn.py", "CNN baseline。"),
+        ("reports/final_report_draft.md", "课程报告草稿。"),
+        ("RUN_COMMANDS.md", "常用运行命令。"),
+    ]
+    file_rows = "".join(
+        f"<tr><td>{html.escape(path)}</td><td>{html.escape(desc)}</td></tr>" for path, desc in rows
+    )
+    content = f"""
+<section class="panel">
+  <h2 class="section-title">核心文件</h2>
+  <table class="file-list">
+    <thead><tr><th>文件</th><th>作用</th></tr></thead>
+    <tbody>{file_rows}</tbody>
+  </table>
+</section>
+<section class="panel">
+  <h2 class="section-title">常用启动命令</h2>
+  <span class="code">python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser</span>
+  <span class="code">python -B demo_app.py --host 127.0.0.1 --port 8765 --open-browser</span>
+  <span class="code">python -B make_final_report.py</span>
+</section>
+<section class="panel">
+  <h2 class="section-title">汇报时的推荐说法</h2>
+  <div class="notice">
+    我们完成了从数据匹配、无泄漏划分、特征提取、模型验证到 Web 展示的完整闭环。
+    当前模型能做趋势筛查，但 R² 约 0.20，不能替代实验室检测；这个限制已在报告和 Demo 中明确说明。
+  </div>
+</section>
+"""
+    return page_shell("files", content)
+
+
+def image_asset(name: str) -> tuple[bytes, str] | None:
+    basename = Path(name).name
+    if basename not in REPORT_FIGURES:
+        return None
+    path = Path("reports") / basename
+    if not path.exists():
+        return None
+    return path.read_bytes(), "image/png"
+
+
+class FullDemoHandler(BaseHTTPRequestHandler):
+    model_bundle: Path
+    upload_dir: Path
+
+    def log_message(self, format: str, *args: object) -> None:
+        return
+
+    def _send_html(self, body: bytes, status: HTTPStatus = HTTPStatus.OK) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header("Pragma", "no-cache")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_bytes(self, body: bytes, content_type: str, status: HTTPStatus = HTTPStatus.OK) -> None:
+        self.send_response(status)
+        self.send_header("Content-Type", content_type)
+        self.send_header("Cache-Control", "public, max-age=60")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_download(self, path: Path) -> None:
+        data = path.read_bytes()
+        self.send_response(HTTPStatus.OK)
+        self.send_header("Content-Type", "text/csv; charset=utf-8")
+        self.send_header("Content-Disposition", f'attachment; filename="{path.name}"')
+        self.send_header("Cache-Control", "no-store, max-age=0")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def do_GET(self) -> None:
+        parsed = urlparse(self.path)
+        path = parsed.path
+        if path == "/":
+            self._send_html(overview_page())
+            return
+        if path == "/predict":
+            self._send_html(predict_page())
+            return
+        if path == "/experiments":
+            self._send_html(experiments_page())
+            return
+        if path == "/methods":
+            self._send_html(methods_page())
+            return
+        if path == "/files":
+            self._send_html(files_page())
+            return
+        if path == "/asset":
+            query = parse_qs(parsed.query)
+            asset = image_asset(query.get("name", [""])[0])
+            if asset is None:
+                self._send_html(predict_page("找不到图片资源。"), HTTPStatus.NOT_FOUND)
+                return
+            self._send_bytes(asset[0], asset[1])
+            return
+        if path == "/download":
+            query = parse_qs(parsed.query)
+            filename = Path(query.get("file", [""])[0]).name
+            csv_path = self.upload_dir / filename
+            if (
+                not filename.startswith("batch_predictions_")
+                or csv_path.suffix.lower() != ".csv"
+                or not csv_path.exists()
+            ):
+                self._send_html(predict_page("找不到可下载的批量结果。"), HTTPStatus.NOT_FOUND)
+                return
+            self._send_download(csv_path)
+            return
+        if path == "/health":
+            self._send_bytes(b"ok", "text/plain; charset=utf-8")
+            return
+        self._send_html(predict_page("页面不存在。"), HTTPStatus.NOT_FOUND)
+
+    def do_POST(self) -> None:
+        if urlparse(self.path).path != "/predict":
+            self._send_html(predict_page("页面不存在。"), HTTPStatus.NOT_FOUND)
+            return
+        try:
+            content_type = self.headers.get("Content-Type", "")
+            if "multipart/form-data" not in content_type or "boundary=" not in content_type:
+                raise ValueError("请通过表单上传图片。")
+            boundary = content_type.split("boundary=", 1)[-1].encode("utf-8")
+            body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            uploads = self._extract_files(body, boundary)
+            if not uploads:
+                raise ValueError("没有找到上传图片。")
+            if len(uploads) > UPLOAD_LIMIT:
+                raise ValueError(f"一次最多上传 {UPLOAD_LIMIT} 张图片。")
+
+            results = []
+            for image_bytes, filename in uploads:
+                upload_path = save_upload(image_bytes, filename, self.upload_dir)
+                pred, target_column, best_model, feature_set, feature_preview = predict_image(
+                    self.model_bundle,
+                    upload_path,
+                )
+                mask_stats = make_mask_stats(upload_path)
+                results.append(
+                    {
+                        "filename": filename,
+                        "path": str(upload_path),
+                        "prediction": pred,
+                        "target_column": target_column,
+                        "model": best_model,
+                        "feature_set": feature_set,
+                        "feature_preview": feature_preview,
+                        **mask_stats,
+                    }
+                )
+
+            csv_path = None
+            if len(results) > 1:
+                csv_path = self.upload_dir / f"batch_predictions_{int(time.time())}.csv"
+                pd.DataFrame(
+                    [
+                        {
+                            "filename": item["filename"],
+                            "prediction": item["prediction"],
+                            "target_column": item["target_column"],
+                            "model": item["model"],
+                            "feature_set": item["feature_set"],
+                            "mask_ratio": item["mask_ratio"],
+                        }
+                        for item in results
+                    ]
+                ).to_csv(csv_path, index=False, encoding="utf-8-sig")
+
+            self._send_html(result_page(results, csv_path))
+        except Exception as exc:
+            self._send_html(predict_page(str(exc)), HTTPStatus.BAD_REQUEST)
+
+    @staticmethod
+    def _extract_files(body: bytes, boundary: bytes) -> list[tuple[bytes, str]]:
+        files: list[tuple[bytes, str]] = []
+        marker = b"--" + boundary
+        for part in body.split(marker):
+            if b'name="images"' not in part and b'name="image"' not in part:
+                continue
+            header, _, data = part.partition(b"\r\n\r\n")
+            if not data or b"filename=" not in header:
+                continue
+            data = data.rsplit(b"\r\n", 1)[0]
+            header_text = header.decode("utf-8", errors="ignore")
+            filename = "uploaded_image.jpg"
+            if "filename=" in header_text:
+                filename = header_text.split("filename=", 1)[1].split(";", 1)[0].strip().strip('"')
+                filename = Path(filename).name or "uploaded_image.jpg"
+            if data:
+                files.append((data, filename))
+        return files
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--model-bundle", default=DEFAULT_MODEL)
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=DEFAULT_PORT)
+    parser.add_argument("--upload-dir", default="outputs/full_demo_uploads")
+    parser.add_argument("--open-browser", action="store_true")
+    return parser
+
+
+def main() -> None:
+    args = build_parser().parse_args()
+    model_bundle = Path(args.model_bundle)
+    if not model_bundle.exists():
+        raise FileNotFoundError(f"找不到模型文件：{model_bundle}")
+    upload_dir = Path(args.upload_dir)
+    upload_dir.mkdir(parents=True, exist_ok=True)
+
+    FullDemoHandler.model_bundle = model_bundle
+    FullDemoHandler.upload_dir = upload_dir
+    server = ThreadingHTTPServer((args.host, args.port), FullDemoHandler)
+    url = f"http://{args.host}:{args.port}"
+    print(f"完整项目工作台已启动：{url}", flush=True)
+    print(f"模型文件：{model_bundle}", flush=True)
+    print("使用时请不要关闭这个终端窗口。", flush=True)
+    if args.open_browser:
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
