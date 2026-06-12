@@ -98,6 +98,25 @@ RMSE = 0.222
 R2 = 0.201
 ```
 
+Current calibrated single-image demo ensemble:
+
+```text
+RMSE = 0.221
+R2 = 0.207
+```
+
+Updated group-level continuous regression using the latest enriched group
+feature path:
+
+```text
+all views/plants, cross-view features, enhanced R3/PL1, validation-selected refit
+RMSE = 0.217
+R2 = 0.238
+```
+
+This group-level model requires multiple images from the same biological group,
+so the single-image upload demo still uses the calibrated fold ensemble.
+
 Previous fixed-test five-fold result:
 
 ```text

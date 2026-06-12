@@ -121,6 +121,34 @@ MAE 0.169, RMSE 0.222, R2 0.201
 python -B run_group_aggregate_folds.py --feature-set all --fast --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --feature-cache-dir outputs/experiments/leaf_nitrogen_concentration/_feature_cache --output-root outputs/group_aggregate_five_fold/leaf_nitrogen_all_views_plants
 ```
 
+## Run Updated Group-Level Regression
+
+This uses the latest group-level feature path from the classification branch:
+all-view/all-plant aggregate features, cross-view dynamics, enhanced R3/PL1
+features, validation-selected model choice, and train+validation refit.
+
+Current strict no-U-Net result:
+
+```text
+MAE 0.165, RMSE 0.217, R2 0.238
+```
+
+Run:
+
+```powershell
+python -B optimize_group_regression_refit_nitrogen.py --k-values 80,160,320,600 --tree-estimators 80 --unet-features none --output-dir outputs/regression/group_refit_enriched_no_unet
+```
+
+U-Net comparison run:
+
+```powershell
+python -B optimize_group_regression_refit_nitrogen.py --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/regression/group_refit_enriched_unet_t052
+```
+
+The U-Net comparison was slightly lower on strict continuous regression in this
+run, so keep the single-image demo model unchanged and report U-Net primarily
+through the level-classification branch.
+
 ## Run Unseen-Variety Split
 
 ```powershell

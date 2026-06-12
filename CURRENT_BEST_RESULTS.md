@@ -68,3 +68,42 @@ Run:
 ```
 
 The script checks cached features and reruns the formal U-feature result plus the two current fusion results.
+
+## Regression Branch Update
+
+The current single-image demo model remains:
+
+- Model: `R3 / PL1 / calibrated fold ensemble`
+- MAE: `0.168`
+- RMSE: `0.221`
+- R2: `0.207`
+- Output: `outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble/model_bundle.joblib`
+
+A new group-level continuous regression optimization was added to match the
+latest group-level feature path. It uses all-view/all-plant group features,
+cross-view aggregate/delta features, enhanced R3/PL1 features, validation-only
+model selection, and train+validation refit before test prediction.
+
+Strict validation-selected result without U-Net features:
+
+- Model: `val_top3_invval_weight`
+- Members: `extra_trees_f160;ridgecv_f600;bayesian_f600`
+- Features: `2715`
+- MAE: `0.165`
+- RMSE: `0.217`
+- R2: `0.238`
+- Output: `outputs/regression/group_refit_enriched_no_unet`
+
+Same path with `t052` U-Net features:
+
+- Model: `val_top3_invval_weight`
+- Features: `3416`
+- MAE: `0.165`
+- RMSE: `0.217`
+- R2: `0.234`
+- Output: `outputs/regression/group_refit_enriched_unet_t052`
+
+Interpretation: group-level regression improved over the single-image demo and
+the older group aggregate baseline, but U-Net features did not improve the
+continuous regression result in this run. The U-Net contribution is still better
+reported through the nitrogen-level classification branch.

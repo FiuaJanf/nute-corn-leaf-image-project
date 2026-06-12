@@ -72,6 +72,7 @@ CSV_PATHS = {
         "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
     ),
     "calibrated_analysis": Path("outputs/optimization/calibration_candidate_analysis/analysis_summary.json"),
+    "group_regression": Path("outputs/regression/group_refit_enriched_no_unet/run_summary.json"),
     "view_summary": Path("outputs/experiments/leaf_nitrogen_concentration/summary.csv"),
     "ablation_summary": Path("outputs/experiments_ablation/leaf_nitrogen_concentration/summary.csv"),
     "variety_summary": Path("outputs/experiments_variety_split/leaf_nitrogen_concentration/summary.csv"),
@@ -541,11 +542,11 @@ def fmt(value: object, digits: int = 3) -> str:
 
 
 def nitrogen_band(value: float) -> tuple[str, str]:
-    if value < 1.0:
-        return "low", "偏低区间"
-    if value < 1.8:
-        return "mid", "常见区间"
-    return "high", "偏高区间"
+    if value < 1.206:
+        return "low", "低氮参考区间"
+    if value < 1.442:
+        return "mid", "中氮参考区间"
+    return "high", "高氮参考区间"
 
 
 def esc(value: object) -> str:
@@ -610,6 +611,25 @@ def hybrid_metrics() -> dict[str, float]:
                 "r2": float(row.get("r2", 0.190)),
             }
     return {"mae": 0.168, "rmse": 0.221, "r2": 0.207}
+
+
+def group_regression_metrics() -> dict[str, object] | None:
+    data = read_json(CSV_PATHS["group_regression"])
+    if not data or not isinstance(data.get("best_by_validation"), dict):
+        return None
+    best = data["best_by_validation"]
+    observed = data.get("best_observed_test") if isinstance(data.get("best_observed_test"), dict) else {}
+    return {
+        "model": best.get("model", "NA"),
+        "mae": float(best.get("test_mae", 0.0)),
+        "rmse": float(best.get("test_rmse", 0.0)),
+        "r2": float(best.get("test_r2", 0.0)),
+        "features": int(data.get("features", 0)),
+        "candidate_count": int(data.get("candidate_count", 0)),
+        "observed_model": observed.get("model", "NA"),
+        "observed_rmse": float(observed.get("test_rmse", 0.0)) if observed else None,
+        "observed_r2": float(observed.get("test_r2", 0.0)) if observed else None,
+    }
 
 
 def collect_cnn_summaries(root: Path = Path("outputs/cnn")) -> pd.DataFrame | None:
@@ -736,6 +756,7 @@ def upload_form(compact: bool = False) -> str:
 def overview_page() -> bytes:
     stats = dataset_stats()
     metrics = hybrid_metrics()
+    group_metrics = group_regression_metrics()
     cards = [
         ("有效图片", stats["images"], "包含不同视角和 PL1 / PL2 重复拍摄"),
         ("生物学分组", stats["groups"], "按 plot + rep + nitrogen 分组划分"),
@@ -743,6 +764,8 @@ def overview_page() -> bytes:
         ("氮浓度范围", stats["target_range"], "来自表型 Excel 的真实标签"),
         ("主模型 R²", f"{metrics['r2']:.3f}", "约解释 20% 叶片氮浓度变异"),
     ]
+    if group_metrics:
+        cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
@@ -780,6 +803,12 @@ def overview_page() -> bytes:
       <tr><th>五折 RMSE</th><td>{metrics["rmse"]:.3f}</td></tr>
       <tr><th>五折 R²</th><td>{metrics["r2"]:.3f}</td></tr>
     </table>
+    {
+      f'''<div class="notice">
+        多图组级回归优化后，严格 validation-selected 结果为 RMSE {group_metrics["rmse"]:.3f}、R² {group_metrics["r2"]:.3f}。
+        它需要同一小区组的多视角/多植株图像，更适合作为科研分析结果，不直接替代单图上传模型。
+      </div>''' if group_metrics else ""
+    }
   </aside>
 </section>
 """
@@ -857,9 +886,10 @@ def result_page(results: list[dict[str, object]], csv_path: Path | None = None) 
       <table>
         <tr><th>使用模型</th><td>{html.escape(str(first["model"]))}</td></tr>
         <tr><th>特征集合</th><td>{html.escape(display_feature_set(str(first["feature_set"])))}</td></tr>
+        <tr><th>等级参考</th><td>{band_label}（按叶氮三分位阈值近似划分）</td></tr>
         <tr><th>参考精度</th><td>校准五折集成 RMSE 0.221，R² 0.207</td></tr>
       </table>
-      <div class="muted">R²≈0.20 表示模型能解释约 20% 的叶片氮浓度变异，适合趋势判断。</div>
+      <div class="muted">R²≈0.20 表示模型能解释约 20% 的叶片氮浓度变异，适合趋势判断；等级参考不能替代实验室检测。</div>
     </div>
     <div class="preview-grid">
       <div><label>原始图片</label><img src="{original_uri}" alt="原始图片"></div>
@@ -908,6 +938,7 @@ def predict_page(message: str = "") -> bytes:
 
 def experiments_page() -> bytes:
     current = hybrid_metrics()
+    group_metrics = group_regression_metrics()
     view = read_csv(CSV_PATHS["view_summary"])
     ablation = read_csv(CSV_PATHS["ablation_summary"])
     variety = read_csv(CSV_PATHS["variety_summary"])
@@ -937,6 +968,24 @@ def experiments_page() -> bytes:
   </table>
   <div class="muted">该结果来自验证集线性校准后的五折模型平均，提升较小，但目前是固定测试集上的最好结果。</div>
 </section>
+{
+  f'''<section class="panel">
+    <h2 class="section-title">组级多图回归优化</h2>
+    <table>
+      <tr><th>输入</th><td>同一 group 的 R1/R3/V5/V10 与 PL1/PL2 聚合特征</td></tr>
+      <tr><th>严格选择模型</th><td>{html.escape(str(group_metrics["model"]))}</td></tr>
+      <tr><th>特征数</th><td>{group_metrics["features"]}</td></tr>
+      <tr><th>候选数</th><td>{group_metrics["candidate_count"]}</td></tr>
+      <tr><th>MAE</th><td>{group_metrics["mae"]:.3f}</td></tr>
+      <tr><th>RMSE</th><td>{group_metrics["rmse"]:.3f}</td></tr>
+      <tr><th>R²</th><td>{group_metrics["r2"]:.3f}</td></tr>
+    </table>
+    <div class="muted">
+      该结果复用最新 group-level 特征路径，并采用 validation-selected 后 train+val refit。
+      它比单图 demo 更适合科研分析和多图田间采样场景，但不适用于只上传一张图片的即时预测。
+    </div>
+  </section>''' if group_metrics else ""
+}
 <section class="panel">
   <h2 class="section-title">主模型五折结果</h2>
   {html_table(aggregate, ["stat", "mae", "rmse", "r2"], max_rows=2)}

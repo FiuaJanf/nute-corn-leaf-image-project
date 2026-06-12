@@ -492,6 +492,30 @@ class MeanEnsembleRegressor:
         return np.mean(np.vstack(predictions), axis=0)
 
 
+class WeightedEnsembleRegressor:
+    """Weighted average predictions from several already-fitted regressors."""
+
+    def __init__(self, models: list[object], weights: list[float] | np.ndarray) -> None:
+        if not models:
+            raise ValueError("WeightedEnsembleRegressor requires at least one model.")
+        weights_array = np.asarray(weights, dtype=float).ravel()
+        if len(models) != len(weights_array):
+            raise ValueError("Number of models and weights must match.")
+        if not np.all(np.isfinite(weights_array)):
+            raise ValueError("Weights must be finite.")
+        if np.any(weights_array < 0):
+            raise ValueError("Weights must be non-negative.")
+        weight_sum = float(weights_array.sum())
+        if weight_sum <= 0:
+            raise ValueError("At least one weight must be positive.")
+        self.models = models
+        self.weights = weights_array / weight_sum
+
+    def predict(self, X: pd.DataFrame) -> np.ndarray:
+        predictions = [_predict_1d(model, X) for model in self.models]
+        return np.average(np.vstack(predictions), axis=0, weights=self.weights)
+
+
 def _fit_linear_calibrator(
     base_model: object,
     pred_val: np.ndarray,

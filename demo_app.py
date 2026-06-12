@@ -42,6 +42,8 @@ DEFAULT_MODEL = (
     "outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble/model_bundle.joblib"
 )
 MODEL_CONTEXT = "Single-image model: R3 / PL1 / calibrated five-fold ensemble"
+LOW_N_THRESHOLD = 1.206
+HIGH_N_THRESHOLD = 1.442
 
 FEATURE_LABELS = {
     "f_rgb_g_mean": "绿通道均值",
@@ -80,6 +82,14 @@ def display_feature_set(name: str) -> str:
 def display_target_name(name: str) -> str:
     label = TARGET_LABELS.get(name)
     return f"{label} ({name})" if label else name
+
+
+def nitrogen_level_reference(value: float) -> tuple[str, str]:
+    if value < LOW_N_THRESHOLD:
+        return "低氮参考区间", "建议结合多株复测或实验室检测确认缺氮风险。"
+    if value < HIGH_N_THRESHOLD:
+        return "中氮参考区间", "接近边界时建议结合长势、品种和多张图片综合判断。"
+    return "高氮参考区间", "当前图片信号更接近高叶氮样本，但仍不能替代化学检测。"
 
 
 STYLE = """
@@ -450,6 +460,7 @@ def result_page(
     overlay_uri: str,
     feature_preview: list[tuple[str, float]],
 ) -> bytes:
+    level_label, level_note = nitrogen_level_reference(pred)
     feature_rows = "\n".join(
         f"<tr><td>{html.escape(display_feature_name(name))}</td><td>{value:.5f}</td></tr>"
         for name, value in feature_preview
@@ -468,12 +479,13 @@ def result_page(
     <table>
       <tr><td>使用模型</td><td>{html.escape(best_model)}</td></tr>
       <tr><td>特征集合</td><td>{html.escape(display_feature_set(feature_set))}</td></tr>
+      <tr><td>等级参考</td><td>{level_label}（阈值约 {LOW_N_THRESHOLD:.3f} / {HIGH_N_THRESHOLD:.3f}）</td></tr>
       <tr><td>推荐图片类型</td><td>接近 R3 / PL1 的黑色背景玉米叶片图</td></tr>
       <tr><td>参考精度</td><td>校准五折集成 RMSE 0.221，R&sup2; 0.207</td></tr>
     </table>
     <div class="hint">
       R&sup2;≈0.20 表示模型能解释约 20% 的叶片氮浓度变异。当前结果适合课程演示和趋势判断，
-      不能替代实验室化学测定。
+      不能替代实验室化学测定。{html.escape(level_note)}
     </div>
     <form method="get" action="/">
       <button type="submit">再预测一张图片</button>
