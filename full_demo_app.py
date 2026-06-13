@@ -47,7 +47,7 @@ from demo_app import (  # noqa: E402
 from corn_nitrogen_ai.features import imread_any, make_leaf_mask  # noqa: E402
 
 
-APP_TITLE = "玉米叶片氮浓度估计工作台"
+APP_TITLE = "玉米叶片氮素表型估计工作台"
 DEFAULT_PORT = 8770
 UPLOAD_LIMIT = 12
 
@@ -90,6 +90,16 @@ CSV_PATHS = {
     ),
     "calibrated_analysis": Path("outputs/optimization/calibration_candidate_analysis/analysis_summary.json"),
     "group_regression": Path("outputs/regression/group_refit_enriched_no_unet/run_summary.json"),
+    "nute_single_aggregate": Path(
+        "outputs/target_probe/nute_r3_pl1_5fold_fast/"
+        "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
+    ),
+    "totaln_single_aggregate": Path(
+        "outputs/target_probe/totaln_r3_pl1_5fold_fast/"
+        "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
+    ),
+    "group_nute_no_unet": Path("outputs/target_probe/group_nute_refit_enriched_no_unet/run_summary.json"),
+    "group_nute_unet": Path("outputs/target_probe/group_nute_refit_enriched_unet_t052/run_summary.json"),
     "view_summary": Path("outputs/experiments/leaf_nitrogen_concentration/summary.csv"),
     "ablation_summary": Path("outputs/experiments_ablation/leaf_nitrogen_concentration/summary.csv"),
     "variety_summary": Path("outputs/experiments_variety_split/leaf_nitrogen_concentration/summary.csv"),
@@ -124,6 +134,9 @@ COLUMN_LABELS = {
     "image_mode": "图像模式",
     "image_size": "图像尺寸",
     "best_epoch": "最佳轮次",
+    "target": "预测目标",
+    "scope": "实验设置",
+    "source": "结果来源",
 }
 
 
@@ -809,13 +822,29 @@ def hybrid_metrics() -> dict[str, float]:
     return {"mae": 0.168, "rmse": 0.221, "r2": 0.207}
 
 
-def group_regression_metrics() -> dict[str, object] | None:
-    data = read_json(CSV_PATHS["group_regression"])
+def aggregate_mean_metrics(path: Path, fallback: dict[str, float]) -> dict[str, float]:
+    df = read_csv(path)
+    if df is None or df.empty:
+        return fallback
+    mean = df[df["stat"].astype(str).str.lower() == "mean"] if "stat" in df.columns else df.head(1)
+    if mean.empty:
+        return fallback
+    row = mean.iloc[0]
+    return {
+        "mae": float(row.get("mae", fallback["mae"])),
+        "rmse": float(row.get("rmse", fallback["rmse"])),
+        "r2": float(row.get("r2", fallback["r2"])),
+    }
+
+
+def group_regression_metrics(path: Path | None = None) -> dict[str, object] | None:
+    data = read_json(path or CSV_PATHS["group_regression"])
     if not data or not isinstance(data.get("best_by_validation"), dict):
         return None
     best = data["best_by_validation"]
     observed = data.get("best_observed_test") if isinstance(data.get("best_observed_test"), dict) else {}
     return {
+        "target": data.get("target_column", "Leaf nitrogen concentration"),
         "model": best.get("model", "NA"),
         "mae": float(best.get("test_mae", 0.0)),
         "rmse": float(best.get("test_rmse", 0.0)),
@@ -826,6 +855,74 @@ def group_regression_metrics() -> dict[str, object] | None:
         "observed_rmse": float(observed.get("test_rmse", 0.0)) if observed else None,
         "observed_r2": float(observed.get("test_r2", 0.0)) if observed else None,
     }
+
+
+def research_target_table() -> pd.DataFrame:
+    leaf = hybrid_metrics()
+    nute_single = aggregate_mean_metrics(
+        CSV_PATHS["nute_single_aggregate"],
+        {"mae": 7.822, "rmse": 10.524, "r2": 0.424},
+    )
+    totaln_single = aggregate_mean_metrics(
+        CSV_PATHS["totaln_single_aggregate"],
+        {"mae": 0.475, "rmse": 0.617, "r2": 0.222},
+    )
+    nute_group_no = group_regression_metrics(CSV_PATHS["group_nute_no_unet"]) or {
+        "model": "val_top3_invval_weight",
+        "mae": 7.768,
+        "rmse": 10.613,
+        "r2": 0.414,
+    }
+    nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"]) or {
+        "model": "val_top3_invval_weight",
+        "mae": 7.712,
+        "rmse": 10.516,
+        "r2": 0.425,
+    }
+    return pd.DataFrame(
+        [
+            {
+                "target": "Leaf nitrogen concentration",
+                "scope": "R3/PL1 单图校准集成",
+                "model": "calibrated fold ensemble",
+                "mae": leaf["mae"],
+                "rmse": leaf["rmse"],
+                "r2": leaf["r2"],
+            },
+            {
+                "target": "TotalN",
+                "scope": "R3/PL1 单图五折",
+                "model": "validation-selected",
+                "mae": totaln_single["mae"],
+                "rmse": totaln_single["rmse"],
+                "r2": totaln_single["r2"],
+            },
+            {
+                "target": "NUtE",
+                "scope": "R3/PL1 单图五折",
+                "model": "validation-selected",
+                "mae": nute_single["mae"],
+                "rmse": nute_single["rmse"],
+                "r2": nute_single["r2"],
+            },
+            {
+                "target": "NUtE",
+                "scope": "组级多图，无 U-Net",
+                "model": str(nute_group_no["model"]),
+                "mae": float(nute_group_no["mae"]),
+                "rmse": float(nute_group_no["rmse"]),
+                "r2": float(nute_group_no["r2"]),
+            },
+            {
+                "target": "NUtE",
+                "scope": "组级多图，加入 U-Net",
+                "model": str(nute_group_unet["model"]),
+                "mae": float(nute_group_unet["mae"]),
+                "rmse": float(nute_group_unet["rmse"]),
+                "r2": float(nute_group_unet["r2"]),
+            },
+        ]
+    )
 
 
 def collect_cnn_summaries(root: Path = Path("outputs/cnn")) -> pd.DataFrame | None:
@@ -896,6 +993,8 @@ def nav(active: str) -> str:
 
 def page_shell(active: str, content: str) -> bytes:
     metrics = hybrid_metrics()
+    nute_metrics = group_regression_metrics(CSV_PATHS["group_nute_unet"])
+    nute_status = f'<br>NUtE R² {nute_metrics["r2"]:.3f}' if nute_metrics else ""
     doc = f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -910,11 +1009,11 @@ def page_shell(active: str, content: str) -> bytes:
       <div>
         <h1>{APP_TITLE}</h1>
         <div class="subtitle">
-          用标准化玉米叶片 RGB 图片估计叶片氮浓度，并把数据、模型和评估过程放在同一个本地页面里。
+          用标准化玉米叶片 RGB 图片评估叶片氮浓度、TotalN 与 NUtE，并把数据、模型和评估过程放在同一个本地页面里。
         </div>
         {nav(active)}
       </div>
-      <div class="status-pill">当前 RMSE {metrics["rmse"]:.3f}<br>R² {metrics["r2"]:.3f}</div>
+      <div class="status-pill">叶氮 RMSE {metrics["rmse"]:.3f}<br>叶氮 R² {metrics["r2"]:.3f}{nute_status}</div>
     </header>
     {content}
     <div class="footer-note">
@@ -964,6 +1063,7 @@ def overview_page() -> bytes:
     stats = dataset_stats()
     metrics = hybrid_metrics()
     group_metrics = group_regression_metrics()
+    nute_metrics = group_regression_metrics(CSV_PATHS["group_nute_unet"])
     cards = [
         ("有效图片", stats["images"], "包含不同视角和 PL1 / PL2 重复拍摄"),
         ("生物学分组", stats["groups"], "按 plot + rep + nitrogen 分组划分"),
@@ -973,6 +1073,8 @@ def overview_page() -> bytes:
     ]
     if group_metrics:
         cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
+    if nute_metrics:
+        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "组级多图 + U-Net，严格 validation-selected"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
@@ -980,7 +1082,7 @@ def overview_page() -> bytes:
     content = f"""
 <section class="metrics">{metrics_html}</section>
 <section class="value-line">
-  从一张标准化玉米叶片照片出发，完成 mask 提取、特征计算、模型估计和结果解释。
+  项目主线已调整为：标准化玉米叶片 RGB 图像能否预测氮利用效率 NUtE，同时保留叶片氮浓度作为田间应用线。
 </section>
 <section class="layout">
   <div>
@@ -1001,8 +1103,8 @@ def overview_page() -> bytes:
   <aside class="panel">
     <h2 class="section-title">当前结论</h2>
     <div class="notice">
-      主模型适合课程展示和趋势筛查。R²≈0.20 说明模型捕捉到一部分叶色和纹理中的氮素信号，
-      但还不是精确定量检测工具。
+      单图上传 demo 仍预测叶片氮浓度，适合做田间快速诊断原型；科研汇报主线改为比较
+      Leaf nitrogen concentration、TotalN 与 NUtE 三个 Y 的可预测性，当前 NUtE 的信号最强。
     </div>
     <table>
       <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
@@ -1015,6 +1117,12 @@ def overview_page() -> bytes:
         多图组级回归优化后，严格 validation-selected 结果为 RMSE {group_metrics["rmse"]:.3f}、R² {group_metrics["r2"]:.3f}。
         它需要同一小区组的多视角/多植株图像，更适合作为科研分析结果，不直接替代单图上传模型。
       </div>''' if group_metrics else ""
+    }
+    {
+      f'''<div class="notice">
+        NUtE 组级 + U-Net 严格结果为 RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
+        这条线更贴近“株型/叶片图像是否能反映氮高效利用材料”的科研问题。
+      </div>''' if nute_metrics else ""
     }
   </aside>
 </section>
@@ -1207,6 +1315,9 @@ def predict_page(message: str = "") -> bytes:
 def experiments_page() -> bytes:
     current = hybrid_metrics()
     group_metrics = group_regression_metrics()
+    target_table = research_target_table()
+    nute_group_no = group_regression_metrics(CSV_PATHS["group_nute_no_unet"])
+    nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
     view = read_csv(CSV_PATHS["view_summary"])
     ablation = read_csv(CSV_PATHS["ablation_summary"])
     variety = read_csv(CSV_PATHS["variety_summary"])
@@ -1235,6 +1346,23 @@ def experiments_page() -> bytes:
     <tr><th>R²</th><td>{current["r2"]:.3f}</td></tr>
   </table>
   <div class="muted">该结果来自验证集线性校准后的五折模型平均，提升较小，但目前是固定测试集上的最好结果。</div>
+</section>
+<section class="panel">
+  <h2 class="section-title">科研主线：NUtE 预测</h2>
+  <div class="notice">
+    汇报时建议把核心问题表述为：标准化玉米叶片 RGB 图像能否预测氮利用效率 NUtE？
+    叶片氮浓度保留为应用诊断线，TotalN 作为对照线。
+  </div>
+  {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=6)}
+  <div class="muted">
+    表中 NUtE 组级结果采用严格 validation-selected 数字；best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
+  </div>
+  {
+    f'''<div class="notice">
+      U-Net 对 NUtE 组级回归有正向增益：R² 从 {nute_group_no["r2"]:.3f} 提高到 {nute_group_unet["r2"]:.3f}，
+      RMSE 从 {nute_group_no["rmse"]:.3f} 降到 {nute_group_unet["rmse"]:.3f}。
+    </div>''' if nute_group_no and nute_group_unet else ""
+  }
 </section>
 {
   f'''<section class="panel">
@@ -1295,7 +1423,7 @@ def methods_page() -> bytes:
   <h2 class="section-title">核心方法解释</h2>
   <div class="workflow">
     <div class="step"><strong>文件名解析</strong><div class="muted">从图片名中解析 R1/R3/V5/V10、PL1/PL2、plot、rep 和氮处理。</div></div>
-    <div class="step"><strong>标签匹配</strong><div class="muted">使用 `plot_id + rep + nitrogen` 将图片和表型 Excel 的叶片氮浓度合并。</div></div>
+    <div class="step"><strong>标签匹配</strong><div class="muted">使用 `plot_id + rep + nitrogen` 将图片和表型 Excel 合并；Y 可以切换为叶片氮浓度、TotalN 或 NUtE。</div></div>
     <div class="step"><strong>mask 提取</strong><div class="muted">在黑色背景假设下提取叶片前景，并用形态学操作清理噪声。</div></div>
     <div class="step"><strong>模型评估</strong><div class="muted">固定测试集五折验证，验证集选模型，测试集只做最终评估。</div></div>
   </div>
@@ -1314,12 +1442,21 @@ def methods_page() -> bytes:
   </div>
 </section>
 <section class="panel">
-  <h2 class="section-title">为什么 R² 还不高</h2>
+  <h2 class="section-title">老师可能追问的问题</h2>
+  <div class="reason-grid">
+    <div class="reason-card"><b>现在回答的科学问题是什么</b><div class="muted">叶片图像是否更能反映 NUtE、TotalN，还是叶片氮浓度。当前结果支持把 NUtE 作为主线。</div></div>
+    <div class="reason-card"><b>为什么不是只做 TotalN</b><div class="muted">TotalN 受整株生物量影响明显，单张标准化叶片图像很难完整代表整株吸氮量，因此更适合作为对照。</div></div>
+    <div class="reason-card"><b>U-Net 还有没有用</b><div class="muted">在叶氮浓度连续回归里增益不明显，但在 NUtE 组级多图路径上 R² 从 0.414 提高到 0.425。</div></div>
+    <div class="reason-card"><b>哪些结论不能过度包装</b><div class="muted">当前图片是黑色背景叶片图，不是田间整株冠层图；汇报时应说“标准化叶片图像表型”，不要夸成完整田间株型识别。</div></div>
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">为什么不同目标 R² 不一样</h2>
   <div class="reason-grid">
     <div class="reason-card"><b>RGB 信息有限</b><div class="muted">氮浓度受品种、生育期、光照和环境影响，RGB 只能看到其中一部分叶色信号。</div></div>
-    <div class="reason-card"><b>标签范围较窄</b><div class="muted">叶片氮浓度约 0.620-2.280，RMSE 0.22 已经接近标签变异的一部分。</div></div>
-    <div class="reason-card"><b>样本规模有限</b><div class="muted">有效生物学分组约 1259 个，单视角 R3 / PL1 样本约 1250 张，不适合训练大 CNN。</div></div>
-    <div class="reason-card"><b>特征存在冗余</b><div class="muted">`color_texture` 低维组合不比 all features 差，后续应优先做特征选择。</div></div>
+    <div class="reason-card"><b>目标生物学含义不同</b><div class="muted">NUtE 更接近氮转化为产量的效率，可能与叶色、衰老、纹理和形态综合信号更相关。</div></div>
+    <div class="reason-card"><b>TotalN 需要整株信息</b><div class="muted">TotalN 同时依赖氮浓度和整株生物量；只有叶片局部图像时，缺少株高、冠层体量和籽粒信息。</div></div>
+    <div class="reason-card"><b>样本规模有限</b><div class="muted">有效生物学分组约 1259 个，适合稳健机器学习和特征工程，不适合直接堆很大的 CNN。</div></div>
   </div>
 </section>
 <section class="panel">
@@ -1342,6 +1479,9 @@ def files_page() -> bytes:
         ("corn_nitrogen_ai/train_ml.py", "传统机器学习训练和模型选择。"),
         ("corn_nitrogen_ai/run_split_folds.py", "固定测试集五折验证。"),
         ("corn_nitrogen_ai/train_cnn.py", "CNN baseline。"),
+        ("optimize_group_regression_refit_nitrogen.py", "组级多图回归，可用 --target 切换 NUtE / TotalN / 叶氮浓度。"),
+        ("NUTE_RESEARCH_DIRECTION.md", "NUtE 科研主线、结果表和老师问答口径。"),
+        ("CURRENT_BEST_RESULTS.md", "当前最好结果速查。"),
         ("reports/final_report_draft.md", "课程报告草稿。"),
         ("RUN_COMMANDS.md", "常用运行命令。"),
     ]
@@ -1366,7 +1506,8 @@ def files_page() -> bytes:
   <h2 class="section-title">汇报时的推荐说法</h2>
   <div class="notice">
     我们完成了从数据匹配、无泄漏划分、特征提取、模型验证到 Web 展示的完整闭环。
-    当前模型能做趋势筛查，但 R² 约 0.20，不能替代实验室检测；这个限制已在报告和 Demo 中明确说明。
+    应用 demo 能做叶片氮浓度趋势筛查；科研主线则比较叶片氮浓度、TotalN 和 NUtE，
+    目前 NUtE 的可预测性最好，更适合回答老师提出的氮高效利用问题。
   </div>
 </section>
 """

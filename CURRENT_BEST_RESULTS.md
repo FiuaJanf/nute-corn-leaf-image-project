@@ -1,7 +1,31 @@
 # Current Best Nitrogen Level Results
 
-All results use the fixed 5-fold group split for `Leaf nitrogen concentration`.
+Most historical results use the fixed 5-fold group split for `Leaf nitrogen concentration`.
 The old formal report baseline is `0.5619047619` accuracy.
+
+## NUtE Research Branch
+
+The recommended scientific reporting line is now:
+
+> Can standardized maize leaf RGB images predict nitrogen utilization efficiency (`NUtE`)?
+
+Current strict validation-selected results support this shift:
+
+| Target | Setting | MAE | RMSE | R2 | Role |
+| --- | --- | ---: | ---: | ---: | --- |
+| Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | `0.168` | `0.221` | `0.207` | field diagnosis / application line |
+| TotalN | R3/PL1 single-image five-fold | `0.475` | `0.617` | `0.222` | comparison line |
+| NUtE | R3/PL1 single-image five-fold | `7.822` | `10.524` | `0.424` | research line |
+| NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` | group comparison |
+| NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` | current strict NUtE result |
+
+Interpretation:
+
+- `NUtE` is more predictable than `TotalN` and leaf nitrogen concentration in the current standardized leaf-image data.
+- U-Net features have a modest positive effect on the NUtE group-level route (`R2 0.414 -> 0.425`), even though they did not improve the strict leaf-nitrogen continuous-regression result.
+- Use `best_by_validation` as the fair report number. `best_observed_test` is exploratory only.
+
+See `NUTE_RESEARCH_DIRECTION.md` for the teacher-facing framing and reproduce commands.
 
 ## Recommended Reporting Tiers
 

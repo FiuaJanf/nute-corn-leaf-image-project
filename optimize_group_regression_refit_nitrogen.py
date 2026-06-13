@@ -1,6 +1,6 @@
 """Refit-after-validation group-level regression optimization.
 
-This script brings the continuous leaf-nitrogen regression branch up to the
+This script brings the continuous nitrogen-trait regression branch up to the
 same feature path used by the latest group-level classification work:
 
 - cached all-view/all-plant group features
@@ -10,6 +10,7 @@ same feature path used by the latest group-level classification work:
 
 Model choice is made on validation RMSE. The selected candidate is then refit
 on train+validation and evaluated on the fixed held-out test groups.
+Use --target to switch the phenotype column, for example NUtE or TotalN.
 """
 
 from __future__ import annotations
@@ -52,6 +53,7 @@ except ImportError:  # pragma: no cover
 
 from corn_nitrogen_ai.train_group_aggregate import indices_from_split_file
 from corn_nitrogen_ai.train_ml import MeanEnsembleRegressor, WeightedEnsembleRegressor
+from corn_nitrogen_ai.metadata import build_metadata
 from optimize_group_ensemble_nitrogen_levels import (
     DEFAULT_ENHANCED_FEATURES,
     DEFAULT_GROUP_FEATURES,
@@ -79,6 +81,13 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--split-meta", default=DEFAULT_SPLIT_META)
     parser.add_argument("--splits-dir", default=DEFAULT_SPLITS_DIR)
     parser.add_argument("--output-dir", default=DEFAULT_OUTPUT_DIR)
+    parser.add_argument("--image-root", default="image")
+    parser.add_argument("--phenotype-file", default=None)
+    parser.add_argument(
+        "--target",
+        default="Leaf nitrogen concentration",
+        help="Phenotype column to predict, for example NUtE, TotalN, or Leaf nitrogen concentration.",
+    )
     parser.add_argument("--n-folds", type=int, default=5)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument(
@@ -381,6 +390,37 @@ def summarize(fold_rows: list[dict[str, object]]) -> pd.DataFrame:
     return result.sort_values(["val_rmse", "test_rmse"], ascending=True)
 
 
+def replace_group_target(
+    df: pd.DataFrame,
+    args: argparse.Namespace,
+) -> tuple[pd.DataFrame, str]:
+    """Replace the cached group-feature target with the requested phenotype target."""
+    target_name = str(getattr(args, "target", "") or "Leaf nitrogen concentration")
+    metadata, target_col = build_metadata(
+        getattr(args, "image_root", "image"),
+        getattr(args, "phenotype_file", None),
+        target_name,
+    )
+    group_target = (
+        metadata[["group_plot_rep_n", "target"]]
+        .dropna(subset=["target"])
+        .groupby("group_plot_rep_n", as_index=False)
+        .first()
+        .rename(columns={"target": "_requested_target"})
+    )
+    out = df.drop(columns=["target"], errors="ignore").merge(
+        group_target,
+        on="group_plot_rep_n",
+        how="left",
+        validate="one_to_one",
+    )
+    missing = int(out["_requested_target"].isna().sum())
+    if missing:
+        raise ValueError(f"{missing} groups are missing requested target {target_col!r}.")
+    out = out.rename(columns={"_requested_target": "target"})
+    return out.dropna(subset=["target"]).reset_index(drop=True), str(target_col)
+
+
 def fit_final_model(
     df: pd.DataFrame,
     feature_cols: list[str],
@@ -388,6 +428,7 @@ def fit_final_model(
     summary: pd.DataFrame,
     best_row: dict[str, object],
     args: argparse.Namespace,
+    target_column: str,
 ) -> dict[str, object]:
     X = df[feature_cols]
     y = df["target"].astype(float).to_numpy()
@@ -425,7 +466,7 @@ def fit_final_model(
     return {
         "model": final_model,
         "feature_cols": feature_cols,
-        "target_column": "Leaf nitrogen concentration",
+        "target_column": target_column,
         "best_model": model_name,
         "component_models": members,
         "component_weights": weights,
@@ -444,6 +485,8 @@ def run(args: argparse.Namespace) -> dict[str, object]:
         args.unet_features = None
 
     df, feature_cols = build_enriched_group_features(args)
+    df, target_column = replace_group_target(df, args)
+    print(f"Target column: {target_column}", flush=True)
     df.to_csv(output_dir / "enriched_group_regression_features.csv", index=False, encoding="utf-8-sig")
     specs = candidate_specs(args)
 
@@ -464,12 +507,12 @@ def run(args: argparse.Namespace) -> dict[str, object]:
 
     best_by_validation = summary.iloc[0].to_dict()
     best_observed_test = summary.sort_values("test_rmse", ascending=True).iloc[0].to_dict()
-    bundle = fit_final_model(df, feature_cols, specs, summary, best_by_validation, args)
+    bundle = fit_final_model(df, feature_cols, specs, summary, best_by_validation, args, target_column)
     bundle_path = output_dir / "final_group_regression_bundle.joblib"
     joblib.dump(bundle, bundle_path)
 
     result = {
-        "target_column": "Leaf nitrogen concentration",
+        "target_column": target_column,
         "rows": int(len(df)),
         "features": int(len(feature_cols)),
         "candidate_count": int(len(specs)),

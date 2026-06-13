@@ -568,3 +568,26 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 - 多视角 MIL；
 - 更强原图特征。
 
+## 17. NUtE 科研主线调整
+
+结合老师提出的“图像/株型能否反映氮吸收和氮利用效率”问题，以及当前数据补跑结果，项目主线建议从单纯叶片氮浓度预测调整为：
+
+> 标准化玉米叶片 RGB 图像能否预测氮利用效率 NUtE？
+
+当前证据：
+
+| Target | 设置 | MAE | RMSE | R2 |
+|---|---|---:|---:|---:|
+| Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | `0.168` | `0.221` | `0.207` |
+| TotalN | R3/PL1 single-image five-fold | `0.475` | `0.617` | `0.222` |
+| NUtE | R3/PL1 single-image five-fold | `7.822` | `10.524` | `0.424` |
+| NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` |
+| NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` |
+
+决策：
+
+- `NUtE` 作为科研汇报主线。
+- `Leaf nitrogen concentration` 作为田间快速诊断 demo 线。
+- `TotalN` 作为对照线，不再作为核心卖点。
+- U-Net/mask/组级多图特征继续保留，因为它们在 NUtE 组级路径上已有小幅正向增益。
+- 汇报时必须说明当前图像是黑色背景标准化叶片图，不是自然田间整株图像，避免把结论夸大成完整田间株型识别。

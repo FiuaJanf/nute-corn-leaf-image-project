@@ -149,6 +149,44 @@ The U-Net comparison was slightly lower on strict continuous regression in this
 run, so keep the single-image demo model unchanged and report U-Net primarily
 through the level-classification branch.
 
+## Run NUtE Research Target Experiments
+
+The recommended scientific question is now whether standardized maize leaf RGB
+images can predict nitrogen utilization efficiency (`NUtE`). Keep leaf nitrogen
+concentration as the application demo target and use `TotalN` as a comparison.
+
+Single-image target comparison:
+
+```powershell
+python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_5fold_fast
+python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/totaln_r3_pl1_5fold_fast
+```
+
+Current single-image comparison:
+
+```text
+NUtE:  MAE 7.822, RMSE 10.524, R2 0.424
+TotalN: MAE 0.475, RMSE 0.617, R2 0.222
+Leaf nitrogen concentration calibrated demo: MAE 0.168, RMSE 0.221, R2 0.207
+```
+
+Group-level NUtE comparison:
+
+```powershell
+python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --unet-features none --output-dir outputs/target_probe/group_nute_refit_enriched_no_unet
+python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
+```
+
+Strict validation-selected NUtE result:
+
+```text
+No U-Net:   MAE 7.768, RMSE 10.613, R2 0.414
+With U-Net: MAE 7.712, RMSE 10.516, R2 0.425
+```
+
+Use `best_by_validation` for formal reporting. `best_observed_test` is only an
+exploratory signal for future optimization.
+
 ## Run Unseen-Variety Split
 
 ```powershell
