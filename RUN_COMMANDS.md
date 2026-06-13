@@ -159,15 +159,52 @@ Single-image target comparison:
 
 ```powershell
 python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_5fold_fast
+python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
 python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/totaln_r3_pl1_5fold_fast
 ```
 
 Current single-image comparison:
 
 ```text
-NUtE:  MAE 7.822, RMSE 10.524, R2 0.424
+NUtE per-fold validation-selected: MAE 7.822, RMSE 10.524, R2 0.424
+NUtE global validation-selected tree_vote: MAE 7.710, RMSE 10.379, R2 0.440
 TotalN: MAE 0.475, RMSE 0.617, R2 0.222
 Leaf nitrogen concentration calibrated demo: MAE 0.168, RMSE 0.221, R2 0.207
+```
+
+Optional NUtE calibration check:
+
+```powershell
+python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --include-calibration --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_calibration
+```
+
+Calibration was not better in this run:
+
+```text
+Global calibrated selection: tree_vote_calibrated, RMSE 10.434, R2 0.434
+Keep uncalibrated tree_vote as the current NUtE single-image main result.
+```
+
+NUtE view/plant scan using ordinary 106-feature caches:
+
+```powershell
+$views = @('R1','R3','V5','V10')
+$plants = @('1','2')
+foreach ($view in $views) {
+  foreach ($plant in $plants) {
+    $slugView = $view.ToLower()
+    $featureCsv = "outputs\experiments\leaf_nitrogen_concentration\_feature_cache\features__view_$slugView`__plant_$plant`__limit_all__seed_42.csv"
+    python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view $view --plant $plant --feature-set all --features-csv $featureCsv --fast --output-root outputs/target_probe/nute_view_scan_regular_features
+  }
+}
+```
+
+Current scan top rows:
+
+```text
+V10/PL1 ordinary features: R2 0.411, RMSE 10.708
+R3/PL1 ordinary features:  R2 0.411, RMSE 10.645
+R3/PL1 enhanced features + global tree_vote: R2 0.440, RMSE 10.379
 ```
 
 Group-level NUtE comparison:

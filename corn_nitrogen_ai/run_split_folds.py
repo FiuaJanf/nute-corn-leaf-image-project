@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import json
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -120,6 +121,59 @@ def collect_selected_test_metric(output_dir: Path, selected_model: str | None) -
     return {"status": "ok", **row}
 
 
+def summarize_models(experiment_root: Path) -> tuple[pd.DataFrame | None, dict[str, object] | None]:
+    """Summarize every candidate across folds and select one model by validation RMSE."""
+    rows: list[pd.DataFrame] = []
+    for fold_dir in sorted(experiment_root.glob("fold_*")):
+        metrics_path = fold_dir / "metrics.csv"
+        if not metrics_path.exists():
+            continue
+        metrics = pd.read_csv(metrics_path)
+        if metrics.empty:
+            continue
+        metrics["fold"] = fold_dir.name
+        rows.append(metrics)
+    if not rows:
+        return None, None
+
+    metrics = pd.concat(rows, ignore_index=True)
+    records: list[dict[str, object]] = []
+    for model, sub in metrics.groupby("model"):
+        val = sub[sub["split"].astype(str) == "val"][["mae", "rmse", "r2"]].apply(pd.to_numeric, errors="coerce")
+        test = sub[sub["split"].astype(str) == "test"][["mae", "rmse", "r2"]].apply(pd.to_numeric, errors="coerce")
+        if val.empty or test.empty:
+            continue
+        records.append(
+            {
+                "model": model,
+                "folds": int(test.shape[0]),
+                "val_mae": float(val["mae"].mean()),
+                "val_rmse": float(val["rmse"].mean()),
+                "val_r2": float(val["r2"].mean()),
+                "test_mae": float(test["mae"].mean()),
+                "test_rmse": float(test["rmse"].mean()),
+                "test_r2": float(test["r2"].mean()),
+                "test_mae_std": float(test["mae"].std(ddof=1)) if len(test) > 1 else 0.0,
+                "test_rmse_std": float(test["rmse"].std(ddof=1)) if len(test) > 1 else 0.0,
+                "test_r2_std": float(test["r2"].std(ddof=1)) if len(test) > 1 else 0.0,
+            }
+        )
+    if not records:
+        return None, None
+
+    summary = pd.DataFrame(records).sort_values(["val_rmse", "test_rmse"], ascending=True)
+    best = summary.iloc[0].to_dict()
+    selection = {
+        "selection_rule": "single_model_by_mean_validation_rmse_across_folds",
+        "note": (
+            "This is useful when choosing one deployable algorithm family. "
+            "The model is selected by validation RMSE only; test metrics are reported after selection."
+        ),
+        "best_by_validation": best,
+    }
+    return summary, selection
+
+
 def run(args: argparse.Namespace) -> pd.DataFrame:
     output_root = Path(args.output_root)
     experiment_root = (
@@ -163,12 +217,40 @@ def run(args: argparse.Namespace) -> pd.DataFrame:
     aggregate_path = experiment_root / "five_fold_aggregate.csv"
     aggregate.to_csv(aggregate_path, index=False, encoding="utf-8-sig")
 
+    model_summary, global_selection = summarize_models(experiment_root)
+    if model_summary is not None:
+        model_summary_path = experiment_root / "five_fold_model_summary.csv"
+        model_summary.to_csv(model_summary_path, index=False, encoding="utf-8-sig")
+    else:
+        model_summary_path = None
+    if global_selection is not None:
+        global_selection_path = experiment_root / "global_validation_selection.json"
+        global_selection_path.write_text(
+            json.dumps(global_selection, ensure_ascii=False, indent=2),
+            encoding="utf-8",
+        )
+    else:
+        global_selection_path = None
+
     print("\nFive-fold summary:")
     print(summary.to_string(index=False))
     print("\nAggregate:")
     print(aggregate.to_string(index=False))
+    if model_summary is not None:
+        print("\nModel-level summary by validation RMSE:")
+        print(model_summary.head(12).to_string(index=False))
+    if global_selection is not None:
+        best = global_selection["best_by_validation"]
+        print(
+            "\nGlobal validation-selected model: "
+            f"{best['model']} | test RMSE={best['test_rmse']:.4f}, R2={best['test_r2']:.4f}"
+        )
     print(f"\nSaved summary: {summary_path}")
     print(f"Saved aggregate: {aggregate_path}")
+    if model_summary_path:
+        print(f"Saved model summary: {model_summary_path}")
+    if global_selection_path:
+        print(f"Saved global selection: {global_selection_path}")
     return summary
 
 

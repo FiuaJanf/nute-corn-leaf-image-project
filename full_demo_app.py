@@ -94,6 +94,11 @@ CSV_PATHS = {
         "outputs/target_probe/nute_r3_pl1_5fold_fast/"
         "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
     ),
+    "nute_single_global": Path(
+        "outputs/target_probe/nute_r3_pl1_enhanced_global_selection/"
+        "view_r3__plant_1__feature_all/global_validation_selection.json"
+    ),
+    "nute_view_scan": Path("outputs/target_probe/nute_view_scan_regular_features/view_scan_summary.csv"),
     "totaln_single_aggregate": Path(
         "outputs/target_probe/totaln_r3_pl1_5fold_fast/"
         "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
@@ -837,6 +842,20 @@ def aggregate_mean_metrics(path: Path, fallback: dict[str, float]) -> dict[str, 
     }
 
 
+def global_selection_metrics(path: Path, fallback: dict[str, object]) -> dict[str, object]:
+    data = read_json(path)
+    if not data or not isinstance(data.get("best_by_validation"), dict):
+        return fallback
+    best = data["best_by_validation"]
+    return {
+        "model": str(best.get("model", fallback.get("model", "validation-selected"))),
+        "mae": float(best.get("test_mae", fallback["mae"])),
+        "rmse": float(best.get("test_rmse", fallback["rmse"])),
+        "r2": float(best.get("test_r2", fallback["r2"])),
+        "selection_rule": str(data.get("selection_rule", fallback.get("selection_rule", ""))),
+    }
+
+
 def group_regression_metrics(path: Path | None = None) -> dict[str, object] | None:
     data = read_json(path or CSV_PATHS["group_regression"])
     if not data or not isinstance(data.get("best_by_validation"), dict):
@@ -857,12 +876,22 @@ def group_regression_metrics(path: Path | None = None) -> dict[str, object] | No
     }
 
 
+def best_nute_metrics() -> dict[str, object]:
+    return global_selection_metrics(
+        CSV_PATHS["nute_single_global"],
+        {
+            "model": "tree_vote",
+            "mae": 7.710,
+            "rmse": 10.379,
+            "r2": 0.440,
+            "selection_rule": "single_model_by_mean_validation_rmse_across_folds",
+        },
+    )
+
+
 def research_target_table() -> pd.DataFrame:
     leaf = hybrid_metrics()
-    nute_single = aggregate_mean_metrics(
-        CSV_PATHS["nute_single_aggregate"],
-        {"mae": 7.822, "rmse": 10.524, "r2": 0.424},
-    )
+    nute_single = best_nute_metrics()
     totaln_single = aggregate_mean_metrics(
         CSV_PATHS["totaln_single_aggregate"],
         {"mae": 0.475, "rmse": 0.617, "r2": 0.222},
@@ -899,11 +928,11 @@ def research_target_table() -> pd.DataFrame:
             },
             {
                 "target": "NUtE",
-                "scope": "R3/PL1 单图五折",
-                "model": "validation-selected",
-                "mae": nute_single["mae"],
-                "rmse": nute_single["rmse"],
-                "r2": nute_single["r2"],
+                "scope": "R3/PL1 单图，五折全局验证选择",
+                "model": str(nute_single["model"]),
+                "mae": float(nute_single["mae"]),
+                "rmse": float(nute_single["rmse"]),
+                "r2": float(nute_single["r2"]),
             },
             {
                 "target": "NUtE",
@@ -993,7 +1022,7 @@ def nav(active: str) -> str:
 
 def page_shell(active: str, content: str) -> bytes:
     metrics = hybrid_metrics()
-    nute_metrics = group_regression_metrics(CSV_PATHS["group_nute_unet"])
+    nute_metrics = best_nute_metrics()
     nute_status = f'<br>NUtE R² {nute_metrics["r2"]:.3f}' if nute_metrics else ""
     doc = f"""<!doctype html>
 <html lang="zh-CN">
@@ -1063,7 +1092,8 @@ def overview_page() -> bytes:
     stats = dataset_stats()
     metrics = hybrid_metrics()
     group_metrics = group_regression_metrics()
-    nute_metrics = group_regression_metrics(CSV_PATHS["group_nute_unet"])
+    nute_metrics = best_nute_metrics()
+    nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
     cards = [
         ("有效图片", stats["images"], "包含不同视角和 PL1 / PL2 重复拍摄"),
         ("生物学分组", stats["groups"], "按 plot + rep + nitrogen 分组划分"),
@@ -1074,7 +1104,7 @@ def overview_page() -> bytes:
     if group_metrics:
         cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
     if nute_metrics:
-        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "组级多图 + U-Net，严格 validation-selected"))
+        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "R3/PL1 单图 + 全局验证选择 tree_vote"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
@@ -1120,9 +1150,16 @@ def overview_page() -> bytes:
     }
     {
       f'''<div class="notice">
-        NUtE 组级 + U-Net 严格结果为 RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
-        这条线更贴近“株型/叶片图像是否能反映氮高效利用材料”的科研问题。
+        NUtE 单图优化后，采用 R3/PL1 增强特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
+        RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
+        这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题。
       </div>''' if nute_metrics else ""
+    }
+    {
+      f'''<div class="notice">
+        组级 + U-Net 路线保留为对照，严格结果为 RMSE {nute_group_unet["rmse"]:.3f}、R² {nute_group_unet["r2"]:.3f}。
+        它说明之前的 U-Net 特征有价值，但当前单图主结果暂时不是靠 U-Net 取得的。
+      </div>''' if nute_group_unet else ""
     }
   </aside>
 </section>
@@ -1316,6 +1353,7 @@ def experiments_page() -> bytes:
     current = hybrid_metrics()
     group_metrics = group_regression_metrics()
     target_table = research_target_table()
+    nute_view_scan = read_csv(CSV_PATHS["nute_view_scan"])
     nute_group_no = group_regression_metrics(CSV_PATHS["group_nute_no_unet"])
     nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
     view = read_csv(CSV_PATHS["view_summary"])
@@ -1355,7 +1393,8 @@ def experiments_page() -> bytes:
   </div>
   {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=6)}
   <div class="muted">
-    表中 NUtE 组级结果采用严格 validation-selected 数字；best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
+    表中 NUtE 单图结果采用跨五折统一验证集选择的 tree_vote；组级结果采用严格 validation-selected 数字。
+    best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
   </div>
   {
     f'''<div class="notice">
@@ -1363,6 +1402,13 @@ def experiments_page() -> bytes:
       RMSE 从 {nute_group_no["rmse"]:.3f} 降到 {nute_group_unet["rmse"]:.3f}。
     </div>''' if nute_group_no and nute_group_unet else ""
   }
+</section>
+<section class="panel">
+  <h2 class="section-title">NUtE 视角/植株位点筛查</h2>
+  {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
+  <div class="muted">
+    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；增强 396 维特征后，R3/PL1 的单图结果进一步提升到 R² 0.440。
+  </div>
 </section>
 {
   f'''<section class="panel">
@@ -1446,7 +1492,7 @@ def methods_page() -> bytes:
   <div class="reason-grid">
     <div class="reason-card"><b>现在回答的科学问题是什么</b><div class="muted">叶片图像是否更能反映 NUtE、TotalN，还是叶片氮浓度。当前结果支持把 NUtE 作为主线。</div></div>
     <div class="reason-card"><b>为什么不是只做 TotalN</b><div class="muted">TotalN 受整株生物量影响明显，单张标准化叶片图像很难完整代表整株吸氮量，因此更适合作为对照。</div></div>
-    <div class="reason-card"><b>U-Net 还有没有用</b><div class="muted">在叶氮浓度连续回归里增益不明显，但在 NUtE 组级多图路径上 R² 从 0.414 提高到 0.425。</div></div>
+    <div class="reason-card"><b>U-Net 还有没有用</b><div class="muted">当前 NUtE 单图主结果不是 U-Net；但在 NUtE 组级多图路径上，U-Net 特征让 R² 从 0.414 提高到 0.425。</div></div>
     <div class="reason-card"><b>哪些结论不能过度包装</b><div class="muted">当前图片是黑色背景叶片图，不是田间整株冠层图；汇报时应说“标准化叶片图像表型”，不要夸成完整田间株型识别。</div></div>
   </div>
 </section>

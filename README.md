@@ -37,6 +37,7 @@ python run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentratio
 python train_final_model.py --view R3 --plant 1 --feature-set all --model-name hybrid_vote --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-dir outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote
 python analyze_predictions.py --fold-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration/view_r3__plant_1__feature_all --output-dir outputs/analysis/leaf_nitrogen_r3_pl1_all_ensemble
 python run_group_aggregate_folds.py --feature-set all --fast --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --feature-cache-dir outputs/experiments/leaf_nitrogen_concentration/_feature_cache --output-root outputs/group_aggregate_five_fold/leaf_nitrogen_all_views_plants
+python run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
 python optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
 python run_cnn.py --view R3 --plant 1 --model tiny_cnn --epochs 12 --batch-size 16 --image-size 128 --lr 0.0001 --image-mode raw --split-csv outputs/splits/leaf_nitrogen_concentration_75_15_10/fold_1.csv --fold-id fold_1 --output-dir outputs/cnn/leaf_nitrogen_r3_pl1_tiny_fold1_raw_img128_lr1e4
 python predict_image.py --model-bundle outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote/model_bundle.joblib image/R3/重复一/2024_XY_R1_HN_P001_R3_PL1.png
@@ -94,8 +95,8 @@ Current research direction:
 ```text
 Scientific target = NUtE
 Question = Can standardized maize leaf RGB images predict nitrogen utilization efficiency?
+Current single-image result = R3/PL1 enhanced features + global validation-selected tree_vote, RMSE 10.379, R2 0.440
 Strict group-level result with U-Net = RMSE 10.516, R2 0.425
-Single-image R3/PL1 NUtE result = RMSE 10.524, R2 0.424
 TotalN comparison = RMSE 0.617, R2 0.222
 ```
 

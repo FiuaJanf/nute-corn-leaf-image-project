@@ -580,7 +580,8 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 |---|---|---:|---:|---:|
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | `0.168` | `0.221` | `0.207` |
 | TotalN | R3/PL1 single-image five-fold | `0.475` | `0.617` | `0.222` |
-| NUtE | R3/PL1 single-image five-fold | `7.822` | `10.524` | `0.424` |
+| NUtE | R3/PL1 single-image, per-fold validation-selected | `7.822` | `10.524` | `0.424` |
+| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | `7.710` | `10.379` | `0.440` |
 | NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` |
 | NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` |
 
@@ -589,5 +590,12 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 - `NUtE` 作为科研汇报主线。
 - `Leaf nitrogen concentration` 作为田间快速诊断 demo 线。
 - `TotalN` 作为对照线，不再作为核心卖点。
-- U-Net/mask/组级多图特征继续保留，因为它们在 NUtE 组级路径上已有小幅正向增益。
+- NUtE 单图当前主结果采用增强 R3/PL1 特征和跨五折统一验证选择的 `tree_vote`，比每折单独选模型更稳定。
+- U-Net/mask/组级多图特征继续保留，因为它们在 NUtE 组级路径上已有小幅正向增益；但当前单图主结果不是由 U-Net 取得。
 - 汇报时必须说明当前图像是黑色背景标准化叶片图，不是自然田间整株图像，避免把结论夸大成完整田间株型识别。
+
+视角筛查补充：
+
+- 普通 106 维特征下，`V10/PL1` 与 `R3/PL1` 最强，R2 均约 `0.411`。
+- `PL1` 明显强于 `PL2`。
+- 增强 396 维特征后，`R3/PL1` 提升到 R2 `0.440`，因此继续作为当前单图主结果。

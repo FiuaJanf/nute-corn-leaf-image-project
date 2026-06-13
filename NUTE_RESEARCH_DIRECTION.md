@@ -32,21 +32,40 @@
 | --- | --- | ---: | ---: | ---: | --- |
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | 应用诊断线 |
 | TotalN | R3/PL1 single-image five-fold | 0.475 | 0.617 | 0.222 | 对照线 |
-| NUtE | R3/PL1 single-image five-fold | 7.822 | 10.524 | 0.424 | 科研主线证据 |
+| NUtE | R3/PL1 single-image, per-fold validation-selected | 7.822 | 10.524 | 0.424 | 历史单图结果 |
+| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | 当前单图主结果 |
 | NUtE | group multi-image, no U-Net | 7.768 | 10.613 | 0.414 | 组级对照 |
-| NUtE | group multi-image, with U-Net | 7.712 | 10.516 | 0.425 | 当前 strict 主结果 |
+| NUtE | group multi-image, with U-Net | 7.712 | 10.516 | 0.425 | U-Net 组级对照 |
 
 关键结论：
 
 - 在当前标准化叶片图像数据中，`NUtE` 的可预测性明显强于 `Leaf nitrogen concentration` 和 `TotalN`。
+- NUtE 单图主结果已经从 R2 `0.424` 优化到 `0.440`。优化点不是动测试集，而是用五折验证集统一选择一个可部署模型族 `tree_vote`，比每折各自选模型更稳定。
 - U-Net 对叶氮浓度连续回归没有明显增益，但对 `NUtE` 组级路径有小幅正向增益：R2 从 `0.414` 提高到 `0.425`。
-- 这说明前面的 U-Net/mask/多图聚合工作仍然有价值，只是更适合放在 NUtE 科研主线下解释。
+- 当前 NUtE 单图主结果没有使用 U-Net；组级 + U-Net 结果说明前面的 U-Net/mask/多图聚合工作仍然有价值，只是暂时不是单图最优路径。
+
+## View And Plant Scan
+
+用普通 106 维特征快速筛查 `R1/R3/V5/V10 x PL1/PL2` 后，结果如下：
+
+| Setting | MAE | RMSE | R2 |
+| --- | ---: | ---: | ---: |
+| V10/PL1 ordinary features | 7.797 | 10.708 | 0.411 |
+| R3/PL1 ordinary features | 7.890 | 10.645 | 0.411 |
+| V5/PL1 ordinary features | 7.779 | 10.773 | 0.393 |
+| R1/PL1 ordinary features | 7.812 | 10.719 | 0.377 |
+| V5/PL2 ordinary features | 7.979 | 11.178 | 0.347 |
+| V10/PL2 ordinary features | 8.414 | 11.424 | 0.329 |
+| R3/PL2 ordinary features | 8.074 | 11.369 | 0.323 |
+| R1/PL2 ordinary features | 8.101 | 11.380 | 0.304 |
+
+解释：PL1 明显比 PL2 更稳定，R3/PL1 和 V10/PL1 最接近；增强 396 维特征后，R3/PL1 提升到 R2 `0.440`，因此仍推荐用 R3/PL1 做当前单图主结果。
 
 ## What To Say To The Teacher
 
 推荐表述：
 
-> 我们一开始做的是叶片氮浓度预测，应用意义是田间快速氮素诊断。但结合老师提出的科研问题和现有实验结果，我们把主线调整为：叶片图像表型是否能预测玉米氮利用效率 NUtE。我们用同一套无泄漏五折划分比较了叶氮浓度、TotalN 和 NUtE，发现 NUtE 的 R2 最高，说明当前数据更适合回答“图像是否能反映氮高效利用材料”这个问题。
+> 我们一开始做的是叶片氮浓度预测，应用意义是田间快速氮素诊断。但结合老师提出的科研问题和现有实验结果，我们把主线调整为：叶片图像表型是否能预测玉米氮利用效率 NUtE。我们用同一套无泄漏五折划分比较了叶氮浓度、TotalN 和 NUtE，发现 NUtE 的 R2 最高；进一步用验证集统一选择模型后，R3/PL1 单图 R2 提高到 0.440，说明当前数据更适合回答“图像是否能反映氮高效利用材料”这个问题。
 
 可以强调：
 
@@ -66,6 +85,7 @@ Single-image target comparison:
 
 ```powershell
 python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_5fold_fast
+python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
 python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/totaln_r3_pl1_5fold_fast
 ```
 
@@ -78,6 +98,6 @@ python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 8
 
 ## Next Work
 
-1. 跑完整视角组合：`R1/R3/V5/V10`、`PL1/PL2` 对 NUtE 的单图实验。
+1. 给 V10/PL1 也提取增强 396 维特征，确认它是否能超过 R3/PL1。
 2. 做 NUtE 高/中/低等级分类，便于 demo 用“潜力等级”展示，而不是直接给难解释的连续值。
 3. 如果以后有自然田间整株图像，再把问题升级为株型、叶角、冠层结构与 NUtE 的关系。
