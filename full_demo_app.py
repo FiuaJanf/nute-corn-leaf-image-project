@@ -51,6 +51,23 @@ APP_TITLE = "玉米叶片氮浓度估计工作台"
 DEFAULT_PORT = 8770
 UPLOAD_LIMIT = 12
 
+SCOPE_OPTIONS = {
+    "single_plant": {
+        "label": "同一植株多视角",
+        "short": "单株",
+        "subject": "该植株",
+        "result_title": "单株综合氮水平",
+        "description": "适合同一株玉米从不同角度、不同叶片局部拍摄的照片。",
+    },
+    "plot_area": {
+        "label": "同一区域多株",
+        "short": "小区",
+        "subject": "该小区/采样区域",
+        "result_title": "小区综合氮水平",
+        "description": "适合同一小区或同一管理区域内多株玉米的抽样照片。",
+    },
+}
+
 REPORT_FIGURES = {
     "view_plant_rmse.png": "视角 / 植株位置 RMSE 对比",
     "view_plant_r2.png": "视角 / 植株位置 R² 对比",
@@ -278,6 +295,38 @@ h1 {
   gap: 14px;
   align-items: end;
 }
+.scope-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0;
+}
+.scope-option {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  min-height: 82px;
+  padding: 12px;
+  border: 1px solid #bfd0cc;
+  border-radius: 8px;
+  background: #fbfdfc;
+  cursor: pointer;
+}
+.scope-option input {
+  margin-top: 4px;
+}
+.scope-option span {
+  display: block;
+  font-weight: 700;
+  color: #243d40;
+}
+.scope-option small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  line-height: 1.45;
+}
 label {
   display: block;
   font-weight: 700;
@@ -386,6 +435,33 @@ button:hover {
 }
 .score-box.high .score {
   color: var(--orange);
+}
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.summary-tile {
+  min-height: 82px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.summary-tile span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.35;
+}
+.summary-tile b {
+  display: block;
+  margin-top: 4px;
+  color: #21383b;
+  font-size: 20px;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
 }
 .range-badge {
   display: inline-flex;
@@ -511,7 +587,7 @@ td.num {
 @media (max-width: 980px) {
   .topbar, .layout, .result-grid, .upload-zone, .two-col, .download-row { display: block; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workflow, .figures, .preview-grid, .reason-grid { grid-template-columns: 1fr; }
+  .workflow, .figures, .preview-grid, .reason-grid, .scope-grid, .summary-grid { grid-template-columns: 1fr; }
   .status-pill { margin-top: 14px; }
   button { margin-top: 12px; width: 100%; }
 }
@@ -547,6 +623,57 @@ def nitrogen_band(value: float) -> tuple[str, str]:
     if value < 1.442:
         return "mid", "中氮参考区间"
     return "high", "高氮参考区间"
+
+
+def normalize_scope(value: str | None) -> str:
+    if value in SCOPE_OPTIONS:
+        return str(value)
+    return "single_plant"
+
+
+def scope_info(scope: str) -> dict[str, str]:
+    return SCOPE_OPTIONS[normalize_scope(scope)]
+
+
+def aggregate_results(results: list[dict[str, object]], scope: str) -> dict[str, object]:
+    predictions = np.asarray([float(item["prediction"]) for item in results], dtype=float)
+    n = int(len(predictions))
+    mean = float(np.mean(predictions))
+    median = float(np.median(predictions))
+    std = float(np.std(predictions, ddof=1)) if n > 1 else 0.0
+    min_value = float(np.min(predictions))
+    max_value = float(np.max(predictions))
+    aggregate_value = median if n >= 3 else mean
+    band_class, band_label = nitrogen_band(aggregate_value)
+    method = "中位数稳健聚合" if n >= 3 else ("双图平均" if n == 2 else "单图预测")
+    if n == 1:
+        consistency = "单张图片，无法评估多视角一致性。"
+    elif std < 0.05:
+        consistency = "多张图片预测较一致，综合结果相对稳定。"
+    elif std < 0.12:
+        consistency = "多张图片存在一定波动，建议结合拍摄角度和叶片状态判断。"
+    else:
+        consistency = "多张图片波动较大，建议检查背景、曝光、视角或分开复测。"
+    info = scope_info(scope)
+    return {
+        "scope": normalize_scope(scope),
+        "scope_label": info["label"],
+        "scope_short": info["short"],
+        "subject": info["subject"],
+        "result_title": info["result_title"],
+        "n": n,
+        "value": aggregate_value,
+        "mean": mean,
+        "median": median,
+        "std": std,
+        "min": min_value,
+        "max": max_value,
+        "range": max_value - min_value,
+        "method": method,
+        "band_class": band_class,
+        "band_label": band_label,
+        "consistency": consistency,
+    }
 
 
 def esc(value: object) -> str:
@@ -733,13 +860,24 @@ def page_shell(active: str, content: str) -> bytes:
 def upload_form(compact: bool = False) -> str:
     title = "" if compact else '<h2 class="section-title">上传图片预测</h2>'
     help_text = (
-        "支持单张或批量上传。推荐输入为叶片完整、曝光稳定的 R3 / PL1 风格图片。"
+        "支持单张或批量上传。请先选择这些图片代表同一株，还是同一小区/区域。"
+    )
+    scope_radios = "".join(
+        f"""
+      <label class="scope-option">
+        <input type="radio" name="sample_scope" value="{key}" {"checked" if key == "single_plant" else ""}>
+        <span>{html.escape(option["label"])}<small>{html.escape(option["description"])}</small></span>
+      </label>
+        """
+        for key, option in SCOPE_OPTIONS.items()
     )
     return f"""
 <form method="post" action="/predict" enctype="multipart/form-data">
   {title}
   <div class="upload-zone">
     <div>
+      <label>采样对象</label>
+      <div class="scope-grid">{scope_radios}</div>
       <label for="images">选择玉米叶片图片</label>
       <input id="images" name="images" type="file" accept="image/*" multiple required>
       <div class="muted">{help_text}</div>
@@ -840,11 +978,17 @@ def save_upload(data: bytes, filename: str, upload_dir: Path) -> Path:
         return Path(f.name)
 
 
-def result_page(results: list[dict[str, object]], csv_path: Path | None = None) -> bytes:
+def result_page(
+    results: list[dict[str, object]],
+    csv_path: Path | None = None,
+    sample_scope: str = "single_plant",
+) -> bytes:
     first = results[0]
     original_uri, overlay_uri = mask_overlay_data_uri(Path(first["path"]))
-    score = float(first["prediction"])
-    band_class, band_label = nitrogen_band(score)
+    aggregate = aggregate_results(results, sample_scope)
+    score = float(aggregate["value"])
+    band_class = str(aggregate["band_class"])
+    band_label = str(aggregate["band_label"])
     feature_rows = "".join(
         f"<tr><td>{html.escape(display_feature_name(name))}</td><td class='num'>{value:.5f}</td></tr>"
         for name, value in first["feature_preview"]
@@ -854,10 +998,15 @@ def result_page(results: list[dict[str, object]], csv_path: Path | None = None) 
 
     rows = []
     for item in results:
+        image_score = float(item["prediction"])
+        _, image_band = nitrogen_band(image_score)
+        delta = image_score - score
         rows.append(
             "<tr>"
             f"<td>{html.escape(str(item['filename']))}</td>"
-            f"<td class='num'>{float(item['prediction']):.3f}</td>"
+            f"<td class='num'>{image_score:.3f}</td>"
+            f"<td>{html.escape(image_band)}</td>"
+            f"<td class='num'>{delta:+.3f}</td>"
             f"<td>{html.escape(display_target_name(str(item['target_column'])))}</td>"
             f"<td>{html.escape(str(item['model']))}</td>"
             f"<td class='num'>{float(item['mask_ratio']) * 100:.1f}%</td>"
@@ -872,24 +1021,46 @@ def result_page(results: list[dict[str, object]], csv_path: Path | None = None) 
             f'<a class="download-link" href="{download_href}">下载 CSV</a>'
             "</div>"
         )
+    group_metrics = group_regression_metrics()
+    scope_note = (
+        f"当前按“{html.escape(str(aggregate['scope_label']))}”解释：综合值代表"
+        f"{html.escape(str(aggregate['subject']))}的叶片氮浓度水平。"
+    )
+    model_note = (
+        "本页使用单图模型逐张预测后做稳健聚合；完整组级回归模型需要训练集一致的多视角/多植株特征结构，"
+        "因此这里只作为科研结果参考。"
+    )
+    if aggregate["scope"] == "plot_area" and group_metrics:
+        model_note += (
+            f" 当前组级优化实验的严格结果为 RMSE {group_metrics['rmse']:.3f}、"
+            f"R² {group_metrics['r2']:.3f}。"
+        )
     content = f"""
 <section class="panel">
   <div class="result-grid">
     <div>
-      <h2 class="section-title">预测结果</h2>
+      <h2 class="section-title">{html.escape(str(aggregate["result_title"]))}</h2>
       <div class="score-box {band_class}">
-        <div class="muted">首张图片：{html.escape(str(first["filename"]))}</div>
+        <div class="muted">{html.escape(str(aggregate["scope_label"]))}，共 {aggregate["n"]} 张图片</div>
         <div class="score">{score:.3f}</div>
         <div class="muted">{html.escape(display_target_name(str(first["target_column"])))}，单位与表型 Excel 保持一致</div>
         <div class="range-badge">{band_label}</div>
       </div>
+      <div class="summary-grid">
+        <div class="summary-tile"><span>综合方式</span><b>{html.escape(str(aggregate["method"]))}</b></div>
+        <div class="summary-tile"><span>逐图均值</span><b>{float(aggregate["mean"]):.3f}</b></div>
+        <div class="summary-tile"><span>标准差</span><b>{float(aggregate["std"]):.3f}</b></div>
+        <div class="summary-tile"><span>范围</span><b>{float(aggregate["min"]):.3f}-{float(aggregate["max"]):.3f}</b></div>
+      </div>
       <table>
         <tr><th>使用模型</th><td>{html.escape(str(first["model"]))}</td></tr>
         <tr><th>特征集合</th><td>{html.escape(display_feature_set(str(first["feature_set"])))}</td></tr>
+        <tr><th>采样对象</th><td>{html.escape(str(aggregate["scope_label"]))}</td></tr>
         <tr><th>等级参考</th><td>{band_label}（按叶氮三分位阈值近似划分）</td></tr>
         <tr><th>参考精度</th><td>校准五折集成 RMSE 0.221，R² 0.207</td></tr>
       </table>
-      <div class="muted">R²≈0.20 表示模型能解释约 20% 的叶片氮浓度变异，适合趋势判断；等级参考不能替代实验室检测。</div>
+      <div class="notice">{scope_note} {html.escape(str(aggregate["consistency"]))}</div>
+      <div class="muted">{html.escape(model_note)} 等级参考不能替代实验室检测。</div>
     </div>
     <div class="preview-grid">
       <div><label>原始图片</label><img src="{original_uri}" alt="原始图片"></div>
@@ -900,7 +1071,7 @@ def result_page(results: list[dict[str, object]], csv_path: Path | None = None) 
 <section class="panel">
   <h2 class="section-title">本次上传结果</h2>
   <table>
-    <thead><tr><th>文件名</th><th>预测氮浓度</th><th>目标变量</th><th>模型</th><th>mask 占比</th></tr></thead>
+    <thead><tr><th>文件名</th><th>预测氮浓度</th><th>单图等级</th><th>相对综合值</th><th>目标变量</th><th>模型</th><th>mask 占比</th></tr></thead>
     <tbody>{''.join(rows)}</tbody>
   </table>
   {csv_note}
@@ -925,10 +1096,11 @@ def predict_page(message: str = "") -> bytes:
   <div class="two-col">
     <div class="muted">
       上传后会调用最终保存的 `calibrated_fold_ensemble` 模型。系统会先生成叶片前景 mask，
-      再提取颜色、植被指数、形态、纹理、黄化比例等特征，最后输出叶片氮浓度估计值。
+      再提取颜色、植被指数、形态、纹理、黄化比例等特征。多图上传时会逐张预测，再按采样对象输出综合氮水平。
     </div>
     <div class="notice">
-      建议一次批量上传不超过 {UPLOAD_LIMIT} 张图片。不同拍摄条件会影响结果，黑色背景和稳定曝光最接近训练数据。
+      同一植株多视角模式输出该植株的综合水平；同一区域多株模式输出该小区/采样区域的综合水平。
+      建议一次批量上传不超过 {UPLOAD_LIMIT} 张图片，黑色背景和稳定曝光最接近训练数据。
     </div>
   </div>
 </section>
@@ -1204,6 +1376,7 @@ class FullDemoHandler(BaseHTTPRequestHandler):
             boundary = content_type.split("boundary=", 1)[-1].encode("utf-8")
             body = self.rfile.read(int(self.headers.get("Content-Length", "0")))
             uploads = self._extract_files(body, boundary)
+            sample_scope = normalize_scope(self._extract_field(body, boundary, "sample_scope"))
             if not uploads:
                 raise ValueError("没有找到上传图片。")
             if len(uploads) > UPLOAD_LIMIT:
@@ -1230,14 +1403,19 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                     }
                 )
 
+            aggregate = aggregate_results(results, sample_scope)
             csv_path = None
             if len(results) > 1:
                 csv_path = self.upload_dir / f"batch_predictions_{int(time.time())}.csv"
                 pd.DataFrame(
                     [
                         {
+                            "sample_scope": aggregate["scope"],
+                            "aggregate_prediction": aggregate["value"],
+                            "aggregate_band": aggregate["band_label"],
                             "filename": item["filename"],
                             "prediction": item["prediction"],
+                            "prediction_delta": float(item["prediction"]) - float(aggregate["value"]),
                             "target_column": item["target_column"],
                             "model": item["model"],
                             "feature_set": item["feature_set"],
@@ -1247,7 +1425,7 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                     ]
                 ).to_csv(csv_path, index=False, encoding="utf-8-sig")
 
-            self._send_html(result_page(results, csv_path))
+            self._send_html(result_page(results, csv_path, sample_scope))
         except Exception as exc:
             self._send_html(predict_page(str(exc)), HTTPStatus.BAD_REQUEST)
 
@@ -1270,6 +1448,20 @@ class FullDemoHandler(BaseHTTPRequestHandler):
             if data:
                 files.append((data, filename))
         return files
+
+    @staticmethod
+    def _extract_field(body: bytes, boundary: bytes, name: str) -> str | None:
+        marker = b"--" + boundary
+        field_marker = f'name="{name}"'.encode("utf-8")
+        for part in body.split(marker):
+            if field_marker not in part or b"filename=" in part:
+                continue
+            _, _, data = part.partition(b"\r\n\r\n")
+            if not data:
+                continue
+            value = data.rsplit(b"\r\n", 1)[0]
+            return value.decode("utf-8", errors="ignore").strip()
+        return None
 
 
 def build_parser() -> argparse.ArgumentParser:
