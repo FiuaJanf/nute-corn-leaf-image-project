@@ -480,6 +480,74 @@ button:hover {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px;
 }
+.processed-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  margin-top: 14px;
+}
+.processed-card {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+  overflow: hidden;
+}
+.processed-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  align-items: start;
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+}
+.processed-head strong {
+  display: block;
+  color: #243d40;
+  line-height: 1.35;
+  word-break: break-word;
+}
+.processed-head span {
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+}
+.processed-images {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+}
+.processed-images label {
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.processed-meta {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0;
+  border-top: 1px solid var(--line);
+}
+.processed-meta div {
+  min-height: 58px;
+  padding: 10px;
+  border-right: 1px solid var(--line);
+}
+.processed-meta div:last-child {
+  border-right: 0;
+}
+.processed-meta span {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.processed-meta b {
+  display: block;
+  margin-top: 3px;
+  color: #21383b;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
 img {
   display: block;
   max-width: 100%;
@@ -587,7 +655,7 @@ td.num {
 @media (max-width: 980px) {
   .topbar, .layout, .result-grid, .upload-zone, .two-col, .download-row { display: block; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workflow, .figures, .preview-grid, .reason-grid, .scope-grid, .summary-grid { grid-template-columns: 1fr; }
+  .workflow, .figures, .preview-grid, .reason-grid, .scope-grid, .summary-grid, .processed-grid, .processed-meta { grid-template-columns: 1fr; }
   .status-pill { margin-top: 14px; }
   button { margin-top: 12px; width: 100%; }
 }
@@ -597,6 +665,7 @@ td.num {
   h1 { font-size: 24px; }
   .metrics { grid-template-columns: 1fr; }
   .score { font-size: 42px; }
+  .processed-images { grid-template-columns: 1fr; }
 }
 """
 
@@ -997,10 +1066,12 @@ def result_page(
         feature_rows = "<tr><td colspan='2'>暂无特征预览</td></tr>"
 
     rows = []
+    processed_cards = []
     for item in results:
         image_score = float(item["prediction"])
         _, image_band = nitrogen_band(image_score)
         delta = image_score - score
+        item_original_uri, item_overlay_uri = mask_overlay_data_uri(Path(str(item["path"])))
         rows.append(
             "<tr>"
             f"<td>{html.escape(str(item['filename']))}</td>"
@@ -1011,6 +1082,26 @@ def result_page(
             f"<td>{html.escape(str(item['model']))}</td>"
             f"<td class='num'>{float(item['mask_ratio']) * 100:.1f}%</td>"
             "</tr>"
+        )
+        processed_cards.append(
+            f"""
+    <article class="processed-card">
+      <div class="processed-head">
+        <strong>{html.escape(str(item["filename"]))}</strong>
+        <span>{html.escape(image_band)}</span>
+      </div>
+      <div class="processed-images">
+        <div><label>原图</label><img src="{item_original_uri}" alt="上传原图"></div>
+        <div><label>叶片 mask</label><img src="{item_overlay_uri}" alt="叶片 mask"></div>
+      </div>
+      <div class="processed-meta">
+        <div><span>单图预测</span><b>{image_score:.3f}</b></div>
+        <div><span>相对综合值</span><b>{delta:+.3f}</b></div>
+        <div><span>mask 占比</span><b>{float(item["mask_ratio"]) * 100:.1f}%</b></div>
+        <div><span>等级</span><b>{html.escape(image_band)}</b></div>
+      </div>
+    </article>
+            """
         )
     csv_note = ""
     if csv_path is not None:
@@ -1063,10 +1154,15 @@ def result_page(
       <div class="muted">{html.escape(model_note)} 等级参考不能替代实验室检测。</div>
     </div>
     <div class="preview-grid">
-      <div><label>原始图片</label><img src="{original_uri}" alt="原始图片"></div>
-      <div><label>叶片 mask 预览</label><img src="{overlay_uri}" alt="叶片 mask 预览"></div>
+      <div><label>代表原图</label><img src="{original_uri}" alt="代表原图"></div>
+      <div><label>代表 mask</label><img src="{overlay_uri}" alt="代表 mask"></div>
     </div>
   </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">逐图处理预览</h2>
+  <div class="muted">每张上传图片都会单独生成叶片 mask、单图预测和等级参考；上方综合值由这些单图结果聚合得到。</div>
+  <div class="processed-grid">{''.join(processed_cards)}</div>
 </section>
 <section class="panel">
   <h2 class="section-title">本次上传结果</h2>
