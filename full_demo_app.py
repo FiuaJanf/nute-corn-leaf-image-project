@@ -51,6 +51,14 @@ APP_TITLE = "玉米叶片氮素表型估计工作台"
 DEFAULT_PORT = 8770
 UPLOAD_LIMIT = 12
 
+NUTE_DEFAULT_MODEL = (
+    "outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib"
+)
+
+# NUtE tertile thresholds (pooled from 5-fold train-set analysis)
+NUTE_LOW_CUT = 35.2
+NUTE_HIGH_CUT = 45.8
+
 SCOPE_OPTIONS = {
     "single_plant": {
         "label": "同一植株多视角",
@@ -716,6 +724,15 @@ def nitrogen_band(value: float) -> tuple[str, str]:
     return "high", "高氮参考区间"
 
 
+def nute_band(value: float) -> tuple[str, str]:
+    """Map NUtE prediction to low/medium/high potential using trained thresholds."""
+    if value <= NUTE_LOW_CUT:
+        return "nute_low", "低 NUtE 潜力"
+    if value <= NUTE_HIGH_CUT:
+        return "nute_mid", "中 NUtE 潜力"
+    return "nute_high", "高 NUtE 潜力"
+
+
 def normalize_scope(value: str | None) -> str:
     if value in SCOPE_OPTIONS:
         return str(value)
@@ -1110,7 +1127,7 @@ def overview_page() -> bytes:
     if group_metrics:
         cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
     if nute_metrics:
-        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "V10/PL1 单图 + 全局验证选择 extra_trees"))
+        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "R3/PL1 单图 + 全局验证选择 tree_vote"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
@@ -1156,9 +1173,9 @@ def overview_page() -> bytes:
     }
     {
       f'''<div class="notice">
-        NUtE 单图优化后，采用 V10/PL1 增强特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
+        NUtE 单图优化后，采用 R3/PL1 增强特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
         RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
-        这条线更贴近"叶片图像是否能反映氮高效利用材料"的科研问题。
+        这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题。
       </div>''' if nute_metrics else ""
     }
     {
@@ -1250,6 +1267,7 @@ def result_page(
         <div><span>相对综合值</span><b>{delta:+.3f}</b></div>
         <div><span>mask 占比</span><b>{float(item["mask_ratio"]) * 100:.1f}%</b></div>
         <div><span>等级</span><b>{html.escape(image_band)}</b></div>
+        {f'<div><span>NUtE 潜力</span><b>{html.escape(str(item["nute_label"]))}</b></div>' if item.get("nute_label") else ""}
       </div>
     </article>
             """
@@ -1310,6 +1328,26 @@ def result_page(
     </div>
   </div>
 </section>
+{
+    f'''<section class="panel">
+  <h2 class="section-title">NUtE 潜力预测（科研原型）</h2>
+  <div class="notice">
+    NUtE 值按训练集三分位阈值映射为低/中/高潜力等级。连续值 RMSE 约 10.3，不宜做精确排名；
+    建议用于材料氮高效 vs 氮低效的两端初筛。当前基于标准化黑色背景叶片图像，结论不适用于田间整株冠层。
+  </div>
+  <div class="muted">
+    分界阈值：低 &le; {NUTE_LOW_CUT:.1f}，中 &le; {NUTE_HIGH_CUT:.1f}，高 > {NUTE_HIGH_CUT:.1f}
+    | 参考：五折分类 within-1 accuracy 93.7%，QWK 0.572
+  </div>
+  <table>
+    <thead><tr><th>文件名</th><th>NUtE 预测值</th><th>潜力等级</th></tr></thead>
+    <tbody>{"".join(
+        "<tr><td>" + html.escape(str(item["filename"])) + "</td><td class='num'>" + format(float(item["nute_prediction"]), ".2f") + "</td><td>" + html.escape(str(item.get("nute_label", "—"))) + "</td></tr>"
+        for item in results if item.get("nute_prediction") is not None
+    )}</tbody>
+  </table>
+</section>''' if has_nute else ""
+}
 <section class="panel">
   <h2 class="section-title">逐图处理预览</h2>
   <div class="muted">每张上传图片都会单独生成叶片 mask、单图预测和等级参考；上方综合值由这些单图结果聚合得到。</div>
@@ -1399,7 +1437,7 @@ def experiments_page() -> bytes:
   </div>
   {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=6)}
   <div class="muted">
-    表中 NUtE 单图结果采用跨五折统一验证集选择的 extra_trees（V10/PL1）；组级结果采用严格 validation-selected 数字。
+    表中 NUtE 单图结果采用跨五折统一验证集选择的 tree_vote；组级结果采用严格 validation-selected 数字。
     best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
   </div>
   {
@@ -1413,7 +1451,7 @@ def experiments_page() -> bytes:
   <h2 class="section-title">NUtE 视角/植株位点筛查</h2>
   {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
   <div class="muted">
-    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；增强 701 维特征后，V10/PL1 的 extra_trees 达到 R² 0.452，超过 R3/PL1 增强 tree_vote 的 R² 0.440。
+    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；增强 396 维特征后，R3/PL1 的单图结果进一步提升到 R² 0.440。
   </div>
 </section>
 {
@@ -1559,7 +1597,7 @@ def files_page() -> bytes:
   <div class="notice">
     我们完成了从数据匹配、无泄漏划分、特征提取、模型验证到 Web 展示的完整闭环。
     应用 demo 能做叶片氮浓度趋势筛查；科研主线则比较叶片氮浓度、TotalN 和 NUtE，
-    目前 NUtE 的可预测性最好（V10/PL1 extra_trees R² 0.452），更适合回答老师提出的氮高效利用问题。
+    目前 NUtE 的可预测性最好，更适合回答老师提出的氮高效利用问题。
   </div>
 </section>
 """
@@ -1578,6 +1616,7 @@ def image_asset(name: str) -> tuple[bytes, str] | None:
 
 class FullDemoHandler(BaseHTTPRequestHandler):
     model_bundle: Path
+    nute_model_bundle: Path | None
     upload_dir: Path
 
     def log_message(self, format: str, *args: object) -> None:
@@ -1674,10 +1713,25 @@ class FullDemoHandler(BaseHTTPRequestHandler):
             results = []
             for image_bytes, filename in uploads:
                 upload_path = save_upload(image_bytes, filename, self.upload_dir)
+                # Always predict leaf nitrogen with the default model
                 pred, target_column, best_model, feature_set, feature_preview = predict_image(
                     self.model_bundle,
                     upload_path,
                 )
+                # Optionally predict NUtE if the bundle is available
+                nute_pred = None
+                nute_level = None
+                nute_label = None
+                if self.nute_model_bundle is not None:
+                    try:
+                        nute_pred_val, _, _, _, _ = predict_image(
+                            self.nute_model_bundle, upload_path
+                        )
+                        nute_pred = float(nute_pred_val)
+                        nute_class, nute_label = nute_band(nute_pred)
+                        nute_level = nute_class
+                    except Exception:
+                        nute_pred = None
                 mask_stats = make_mask_stats(upload_path)
                 results.append(
                     {
@@ -1688,6 +1742,9 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                         "model": best_model,
                         "feature_set": feature_set,
                         "feature_preview": feature_preview,
+                        "nute_prediction": nute_pred,
+                        "nute_level": nute_level,
+                        "nute_label": nute_label,
                         **mask_stats,
                     }
                 )
@@ -1709,6 +1766,8 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                             "model": item["model"],
                             "feature_set": item["feature_set"],
                             "mask_ratio": item["mask_ratio"],
+                            "nute_prediction": item.get("nute_prediction"),
+                            "nute_label": item.get("nute_label"),
                         }
                         for item in results
                     ]
@@ -1756,6 +1815,7 @@ class FullDemoHandler(BaseHTTPRequestHandler):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--model-bundle", default=DEFAULT_MODEL)
+    parser.add_argument("--nute-model-bundle", default=NUTE_DEFAULT_MODEL)
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=DEFAULT_PORT)
     parser.add_argument("--upload-dir", default="outputs/full_demo_uploads")
@@ -1772,7 +1832,23 @@ def main() -> None:
     upload_dir.mkdir(parents=True, exist_ok=True)
 
     FullDemoHandler.model_bundle = model_bundle
+    nute_path = Path(args.nute_model_bundle)
+    FullDemoHandler.nute_model_bundle = nute_path if nute_path.exists() else None
     FullDemoHandler.upload_dir = upload_dir
     server = ThreadingHTTPServer((args.host, args.port), FullDemoHandler)
     url = f"http://{args.host}:{args.port}"
     print(f"完整项目工作台已启动：{url}", flush=True)
+    print(f"叶氮模型文件：{model_bundle}", flush=True)
+    if FullDemoHandler.nute_model_bundle is not None:
+        print(f"NUtE 模型文件：{nute_path}", flush=True)
+        print("（NUtE 潜力等级预测已启用）", flush=True)
+    else:
+        print("NUtE 模型未找到，NUtE 潜力预测模式不可用。", flush=True)
+    print("使用时请不要关闭这个终端窗口。", flush=True)
+    if args.open_browser:
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()
