@@ -102,7 +102,8 @@ Use these as the baseline. Do not rerun them unless code changes require verific
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | Application demo target |
 | TotalN | R3/PL1 single-image five-fold | 0.475 | 0.617 | 0.222 | Comparison only |
 | NUtE | R3/PL1 single-image, per-fold validation-selected | 7.822 | 10.524 | 0.424 | Previous NUtE single-image result |
-| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | **Current best NUtE single-image result (2026-06-14 update)** |
+| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | Previous V10/PL1 baseline |
+| NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | 7.670 | 10.251 | 0.460 | **Current best NUtE single-image result (2026-06-14 update)** |
 | NUtE | V10/PL1 single-image, enhanced `tree_vote` (reference) | 7.723 | 10.396 | 0.445 | V10/PL1 tree_vote also beats old R3 best |
 | NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | Previous best, now replaced |
 | NUtE | group multi-image, no U-Net | 7.768 | 10.613 | 0.414 | Group-level comparison |
@@ -117,7 +118,7 @@ outputs/target_probe/nute_v10_pl1_enhanced_global_selection/view_v10__plant_1__f
 The selected model is:
 
 ```text
-extra_trees
+extra_trees_1000_mf040_leaf1
 ```
 
 Feature count: 701 enhanced features (confirmed in each fold's run_summary.json).
@@ -152,7 +153,7 @@ Global validation-selected calibrated model:
 tree_vote_calibrated, RMSE 10.434, R2 0.434
 ```
 
-This is worse than the uncalibrated R3/PL1 `tree_vote` R2 `0.440` and far below the current V10/PL1 `extra_trees` R2 `0.452`, so do not use calibration as the main result unless new features change the situation.
+This is worse than the uncalibrated R3/PL1 `tree_vote` R2 `0.440` and far below the current V10/PL1 tuned ExtraTrees R2 `0.460`, so do not use calibration as the main result unless new features change the situation.
 
 2. Ordinary 106-feature view scan:
 
@@ -173,15 +174,15 @@ Interpretation:
 
 - PL1 is clearly better than PL2.
 - V10/PL1 and R3/PL1 are both promising under ordinary features.
-- V10/PL1 enhanced 701-feature `extra_trees` currently wins with R2 `0.452`.
+- V10/PL1 enhanced 701-feature tuned `extra_trees_1000_mf040_leaf1` currently wins with R2 `0.460`.
 
 3. Nitrogen level classification has already been heavily optimized. It is no longer the main research line. Do not spend the next phase trying to squeeze another tiny classification gain unless the user explicitly asks.
 
 ## Completed Priorities, Do Not Re-Run Blindly
 
-Priority 1 is complete: V10/PL1 enhanced 701-feature `extra_trees` is the current NUtE single-image main result, with MAE `7.624`, RMSE `10.325`, R2 `0.452`.
+Priority 1 is complete and later tuned: V10/PL1 enhanced 701-feature `extra_trees_1000_mf040_leaf1` is the current NUtE single-image main result, with MAE `7.670`, RMSE `10.251`, R2 `0.460`.
 
-Priority 2 is complete: `full_demo_app.py` now loads `outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib` and shows uploaded-image NUtE potential levels alongside the leaf nitrogen concentration output.
+Priority 2 is complete: `full_demo_app.py` now loads `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib` and shows uploaded-image NUtE potential levels alongside the leaf nitrogen concentration output.
 
 Priority 3 is complete: regression-to-tertile NUtE classification gives accuracy `57.9%`, within-1 accuracy `93.7%`, and quadratic weighted kappa `0.572`. This is useful for high/low screening, not exact ranking.
 
@@ -196,7 +197,7 @@ Priority 5 is complete as a lightweight explanation: tree-derived feature import
 Prepare concise answers for likely questions:
 
 - Why NUtE is the main scientific line instead of TotalN or leaf nitrogen concentration.
-- Why R2 `0.452` is meaningful but not enough for exact single-plant ranking.
+- Why R2 `0.460` is meaningful but not enough for exact single-plant ranking.
 - Why the demo reports NUtE as low/medium/high potential.
 - Why U-Net is still useful in group-level work even though it is not the single-image winner.
 - What the current data cannot prove: natural field whole-plant performance and true unseen-variety generalization.
@@ -213,7 +214,7 @@ Update the final report or PPT around this story:
 Leaf nitrogen concentration = application diagnosis line
 NUtE = main scientific question
 TotalN = comparison line
-V10/PL1 enhanced extra_trees = current best single-image NUtE result
+V10/PL1 enhanced tuned extra_trees_1000_mf040_leaf1 = current best single-image NUtE result
 NUtE low/medium/high = most defensible demo output
 ```
 
@@ -285,7 +286,7 @@ python -m py_compile full_demo_app.py corn_nitrogen_ai/run_split_folds.py optimi
 - View/plant scan table.
 - U-Net clarification.
 
-It now has a true uploaded-image NUtE potential mode through `outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib`. Keep the wording as "research prototype / potential level" rather than exact continuous-value ranking.
+It now has a true uploaded-image NUtE potential mode through `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib`. Keep the wording as "research prototype / potential level" rather than exact continuous-value ranking.
 
 ## Reporting Language
 
@@ -294,14 +295,14 @@ Good teacher-facing statement:
 ```text
 我们不是只做一个会跑的 demo，而是在比较不同氮素性状与叶片图像表型之间的关系。
 叶片氮浓度适合做应用诊断，TotalN 受整株生物量影响较大，当前数据中 NUtE 的图像可预测性最高。
-V10/PL1 单图增强 701 维特征结合全局验证选择的 extra_trees 可达到 R2 0.452，说明叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
+V10/PL1 单图增强 701 维特征结合 tuned extra_trees_1000_mf040_leaf1 可达到 R2 0.460，说明叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
 但当前数据是标准化黑色背景叶片图，不是自然田间整株图像，所以结论应限定为“标准化叶片图像表型能反映 NUtE 的一部分变异”。
 ```
 
 Important caveats:
 
-- R2 `0.452` is meaningful but not laboratory-grade quantification.
-- RMSE about `10.4` NUtE units means use it for screening/trend/potential, not exact value ranking.
+- R2 `0.460` is meaningful but not laboratory-grade quantification.
+- RMSE about `10.3` NUtE units means use it for screening/trend/potential, not exact value ranking.
 - Do not claim whole-plant field architecture unless new field images are available.
 - Do not use `best_observed_test` as the formal number.
 

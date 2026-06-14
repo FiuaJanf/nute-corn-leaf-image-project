@@ -163,8 +163,14 @@ Current best V10/PL1 NUtE single-image (run after feature extraction):
 # First extract enhanced V10/PL1 features (only needed once):
 python -B extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
 
-# Then run 5-fold:
+# Then run the original V10/PL1 baseline 5-fold:
 python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view V10 --plant 1 --feature-set all --fast --features-csv outputs/target_probe/nute_v10_pl1_enhanced_global_selection/_feature_cache/features__view_v10__plant_1__seed_42.csv --output-root outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+
+# Tuned booster / ExtraTrees comparison:
+python -B scripts\nute_booster_experiments.py --output-dir outputs\target_probe\nute_booster_experiments_v10_pl1_selectk --models extra_trees_1000_mf040_leaf1,select100_extra_trees_700_mf040_leaf1,select200_extra_trees_700_mf040_leaf1,select350_extra_trees_700_mf040_leaf1
+
+# Train the final NUtE demo bundle:
+python -B scripts\nute_booster_experiments.py --only-save-final-model --save-final-model-dir outputs\final_models\nute_v10_pl1_extra_trees_1000_mf040_leaf1 --final-model-name extra_trees_1000_mf040_leaf1 --models extra_trees_1000_mf040_leaf1
 ```
 
 Previous R3/PL1 commands (keep for comparison):
@@ -178,12 +184,21 @@ python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_ni
 Current single-image comparison:
 
 ```text
-NUtE V10/PL1 enhanced global-selected extra_trees: MAE 7.624, RMSE 10.325, R2 0.452  ← current best
+NUtE V10/PL1 tuned extra_trees_1000_mf040_leaf1: MAE 7.670, RMSE 10.251, R2 0.460  ← current best
+NUtE V10/PL1 enhanced global-selected extra_trees: MAE 7.624, RMSE 10.325, R2 0.452  ← previous V10 baseline
 NUtE V10/PL1 enhanced tree_vote:                MAE 7.723, RMSE 10.396, R2 0.445
 NUtE R3/PL1 enhanced global-selected tree_vote: MAE 7.710, RMSE 10.379, R2 0.440  ← previous best
 NUtE R3/PL1 per-fold validation-selected:       MAE 7.822, RMSE 10.524, R2 0.424
 TotalN:                                         MAE 0.475, RMSE 0.617, R2 0.222
 Leaf nitrogen concentration calibrated demo:    MAE 0.168, RMSE 0.221, R2 0.207
+```
+
+Booster/feature-selection check:
+
+```text
+ExtraTrees grid: best continuous model = extra_trees_1000_mf040_leaf1, R2 0.460, RMSE 10.251.
+LightGBM/XGBoost/CatBoost did not beat tuned ExtraTrees for continuous NUtE regression.
+select100_extra_trees_700_mf040_leaf1 improved level-screening QWK to 0.605, but continuous R2 stayed near 0.451.
 ```
 
 Optional NUtE calibration check:
@@ -197,7 +212,7 @@ Calibration was not better in this run:
 ```text
 Global calibrated selection: tree_vote_calibrated, RMSE 10.434, R2 0.434
 Keep the uncalibrated model path; the current NUtE single-image main result is
-V10/PL1 enhanced `extra_trees` (RMSE 10.325, R2 0.452).
+V10/PL1 enhanced tuned `extra_trees_1000_mf040_leaf1` (RMSE 10.251, R2 0.460).
 ```
 
 NUtE view/plant scan using ordinary 106-feature caches:
@@ -220,7 +235,8 @@ Current scan top rows:
 V10/PL1 ordinary features: R2 0.411, RMSE 10.708
 R3/PL1 ordinary features:  R2 0.411, RMSE 10.645
 R3/PL1 enhanced features + global tree_vote: R2 0.440, RMSE 10.379
-V10/PL1 enhanced features + global extra_trees: R2 0.452, RMSE 10.325  ← current best
+V10/PL1 enhanced features + global extra_trees: R2 0.452, RMSE 10.325
+V10/PL1 enhanced features + tuned ExtraTrees: R2 0.460, RMSE 10.251  ← current best
 ```
 
 Group-level NUtE comparison:

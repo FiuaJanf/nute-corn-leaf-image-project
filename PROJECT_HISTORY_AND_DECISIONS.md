@@ -600,3 +600,36 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 - 普通 106 维特征下，`V10/PL1` 与 `R3/PL1` 最强，R2 均约 `0.411`。
 - `PL1` 明显强于 `PL2`。
 - 增强 701 维特征后，`V10/PL1` extra_trees 提升到 R2 `0.452`，超过旧 `R3/PL1` tree_vote 的 R2 `0.440`，因此作为当前单图主结果。
+
+## 18. NUtE tuned ExtraTrees 小幅优化
+
+在 V10/PL1 增强 701 维特征基础上，补跑了面向表格特征的现代树模型与 ExtraTrees 小网格：
+
+```text
+scripts/nute_booster_experiments.py
+```
+
+试验范围：
+- LightGBM
+- XGBoost
+- CatBoost
+- HistGradientBoosting
+- ExtraTrees max_features / n_estimators / min_samples_leaf 小网格
+- train-fold SelectKBest + ExtraTrees
+
+主要结果：
+
+| Target | 设置 | MAE | RMSE | R2 | 说明 |
+|---|---|---:|---:|---:|---|
+| NUtE | V10/PL1 baseline `extra_trees` | `7.624` | `10.325` | `0.452` | 旧 V10 基线 |
+| NUtE | V10/PL1 tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` | 当前单图主结果 |
+
+解释：
+- 这次是小幅稳定优化：R2 从 `0.452` 到 `0.460`，RMSE 从 `10.325` 到 `10.251`。
+- LightGBM/XGBoost/CatBoost 没有在连续 NUtE 回归上超过 tuned ExtraTrees。
+- `select100_extra_trees_700_mf040_leaf1` 的等级筛查 QWK 可到 `0.605`，但连续 R2 没赢，因此只作为后续“高/低 NUtE 潜力筛查”方向，不替代主回归模型。
+- demo 的 NUtE bundle 已切到：
+
+```text
+outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib
+```

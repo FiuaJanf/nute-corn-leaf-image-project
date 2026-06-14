@@ -96,7 +96,7 @@ Current research direction:
 ```text
 Scientific target = NUtE
 Question = Can standardized maize leaf RGB images predict nitrogen utilization efficiency?
-Current single-image result = V10/PL1 enhanced features + global validation-selected extra_trees, RMSE 10.325, R2 0.452
+Current single-image result = V10/PL1 enhanced features + tuned extra_trees_1000_mf040_leaf1, RMSE 10.251, R2 0.460
 Strict group-level result with U-Net = RMSE 10.516, R2 0.425
 TotalN comparison = RMSE 0.617, R2 0.222
 ```

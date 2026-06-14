@@ -52,7 +52,7 @@ DEFAULT_PORT = 8770
 UPLOAD_LIMIT = 12
 
 NUTE_DEFAULT_MODEL = (
-    "outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib"
+    "outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib"
 )
 
 # NUtE tertile thresholds (pooled from 5-fold train-set analysis)
@@ -103,8 +103,8 @@ CSV_PATHS = {
         "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
     ),
     "nute_single_global": Path(
-        "outputs/target_probe/nute_v10_pl1_enhanced_global_selection/"
-        "view_v10__plant_1__feature_all/global_validation_selection.json"
+        "outputs/target_probe/nute_booster_experiments_v10_pl1_selectk/"
+        "global_validation_selection.json"
     ),
     "nute_single_global_r3": Path(
         "outputs/target_probe/nute_r3_pl1_enhanced_global_selection/"
@@ -901,10 +901,10 @@ def best_nute_metrics() -> dict[str, object]:
     return global_selection_metrics(
         CSV_PATHS["nute_single_global"],
         {
-            "model": "extra_trees",
-            "mae": 7.624,
-            "rmse": 10.325,
-            "r2": 0.452,
+            "model": "extra_trees_1000_mf040_leaf1",
+            "mae": 7.670,
+            "rmse": 10.251,
+            "r2": 0.460,
             "selection_rule": "single_model_by_mean_validation_rmse_across_folds",
             "view": "V10",
             "plant": "1",
@@ -1493,7 +1493,7 @@ def experiments_page() -> bytes:
   {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
   <div class="muted">
     这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；
-    增强 701 维特征后，V10/PL1 extra_trees 达到 R² 0.452，超过旧 R3/PL1 tree_vote 的 R² 0.440。
+    增强 701 维特征后，V10/PL1 tuned ExtraTrees 达到 R² 0.460，超过旧 R3/PL1 tree_vote 的 R² 0.440。
   </div>
 </section>
 {

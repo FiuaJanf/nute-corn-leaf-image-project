@@ -34,7 +34,8 @@
 | TotalN | R3/PL1 single-image five-fold | 0.475 | 0.617 | 0.222 | 对照线 |
 | NUtE | R3/PL1 single-image, per-fold validation-selected | 7.822 | 10.524 | 0.424 | 历史单图结果 |
 | NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | 已被 V10/PL1 替代 |
-| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | **当前单图主结果** |
+| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | 旧 V10/PL1 基线 |
+| NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | 7.670 | 10.251 | 0.460 | **当前单图主结果** |
 | NUtE | V10/PL1 single-image, enhanced `tree_vote` (for reference) | 7.723 | 10.396 | 0.445 | V10 tree_vote 也超过旧最优 |
 | NUtE | group multi-image, no U-Net | 7.768 | 10.613 | 0.414 | 组级对照 |
 | NUtE | group multi-image, with U-Net | 7.712 | 10.516 | 0.425 | U-Net 组级对照 |
@@ -42,8 +43,8 @@
 关键结论：
 
 - 在当前标准化叶片图像数据中，`NUtE` 的可预测性明显强于 `Leaf nitrogen concentration` 和 `TotalN`。
-- NUtE 单图主结果已经从 R2 `0.424`（per-fold selection）逐步提升：R3/PL1 `tree_vote` R² `0.440` → **V10/PL1 `extra_trees` R² `0.452`**。V10/PL1 在增强 701 维特征下，`tree_vote` 自身 R² `0.445` 也已超过旧 R3/PL1 最优，确认 V10/PL1 是当前更强视角/植株组合。
-- 优化路径一致：V10/PL1 从普通 106 维 R² `0.411` → 增强 701 维 `extra_trees` R² `0.452`，与 R3/PL1 的 `0.411` → `0.440` 提升路径平行，但 V10/PL1 最终略胜一筹。
+- NUtE 单图主结果已经从 R2 `0.424`（per-fold selection）逐步提升：R3/PL1 `tree_vote` R² `0.440` → V10/PL1 baseline `extra_trees` R² `0.452` → **V10/PL1 tuned `extra_trees_1000_mf040_leaf1` R² `0.460`**。V10/PL1 在增强 701 维特征下，`tree_vote` 自身 R² `0.445` 也已超过旧 R3/PL1 最优，确认 V10/PL1 是当前更强视角/植株组合。
+- 优化路径一致：V10/PL1 从普通 106 维 R² `0.411` → 增强 701 维 `extra_trees` R² `0.452` → tuned ExtraTrees R² `0.460`。最后一步是小幅模型调优，不应包装成质变。
 - U-Net 对叶氮浓度连续回归没有明显增益，但对 `NUtE` 组级路径有小幅正向增益：R2 从 `0.414` 提高到 `0.425`。
 - 当前 NUtE 单图主结果没有使用 U-Net；组级 + U-Net 结果说明前面的 U-Net/mask/多图聚合工作仍然有价值，只是暂时不是单图最优路径。
 
@@ -62,15 +63,17 @@
 | R3/PL2 ordinary features | 8.074 | 11.369 | 0.323 |
 | R1/PL2 ordinary features | 8.101 | 11.380 | 0.304 |
 
-解释：PL1 明显比 PL2 更稳定，V10/PL1 和 R3/PL1 在普通特征下几乎并列。增强 701 维特征后，V10/PL1 的 `extra_trees` 达到 R² `0.452`，超过 R3/PL1 增强 `tree_vote` 的 R² `0.440`，因此当前推荐 V10/PL1 增强特征 `extra_trees` 作为单图主结果。
+解释：PL1 明显比 PL2 更稳定，V10/PL1 和 R3/PL1 在普通特征下几乎并列。增强 701 维特征后，V10/PL1 的 baseline `extra_trees` 达到 R² `0.452`，超过 R3/PL1 增强 `tree_vote` 的 R² `0.440`；进一步调参 ExtraTrees 后达到 R² `0.460`，因此当前推荐 V10/PL1 增强特征 + tuned ExtraTrees 作为单图主结果。
 
 进一步将连续预测转为低/中/高等级后，pooled accuracy 57.90%、within-1 accuracy 93.71%、QWK 0.572。中级召回率偏低（0.352）说明三类边界模糊，更适合做"高 vs 低"两端筛查。详见上节 NUtE Level Classification。
+
+后续 booster/feature-selection 复查中，`select100_extra_trees_700_mf040_leaf1` 的等级 QWK 可到 `0.605`，但连续回归 R² 未超过 tuned ExtraTrees 主模型；因此它适合作为“高低潜力筛查”的后续方向，不替代当前 NUtE 连续回归主结果。
 
 ## What To Say To The Teacher
 
 推荐表述：
 
-> 我们一开始做的是叶片氮浓度预测，应用意义是田间快速氮素诊断。但结合老师提出的科研问题和现有实验结果，我们把主线调整为：叶片图像表型是否能预测玉米氮利用效率 NUtE。我们用同一套无泄漏五折划分比较了叶氮浓度、TotalN 和 NUtE，发现 NUtE 的 R2 最高。经过视角/植株扫描与增强特征优化，V10/PL1 增强 701 维特征配合验证集选择的 extra_trees 模型，单图 NUtE 达到 R² 0.452（RMSE 10.33），说明标准化叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
+> 我们一开始做的是叶片氮浓度预测，应用意义是田间快速氮素诊断。但结合老师提出的科研问题和现有实验结果，我们把主线调整为：叶片图像表型是否能预测玉米氮利用效率 NUtE。我们用同一套无泄漏五折划分比较了叶氮浓度、TotalN 和 NUtE，发现 NUtE 的 R2 最高。经过视角/植株扫描、增强特征和 tuned ExtraTrees 优化，V10/PL1 增强 701 维特征的单图 NUtE 达到 R² 0.460（RMSE 10.25），说明标准化叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
 
 可以强调：
 
@@ -89,7 +92,13 @@
 Current best V10/PL1 NUtE single-image command:
 
 ```powershell
-python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view V10 --plant 1 --feature-set all --fast --features-csv outputs/target_probe/nute_v10_pl1_enhanced_global_selection/_feature_cache/features__view_v10__plant_1__seed_42.csv --output-root outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+python -B scripts\nute_booster_experiments.py --output-dir outputs\target_probe\nute_booster_experiments_v10_pl1_selectk --models extra_trees_1000_mf040_leaf1,select100_extra_trees_700_mf040_leaf1,select200_extra_trees_700_mf040_leaf1,select350_extra_trees_700_mf040_leaf1
+```
+
+Train the final demo bundle:
+
+```powershell
+python -B scripts\nute_booster_experiments.py --only-save-final-model --save-final-model-dir outputs\final_models\nute_v10_pl1_extra_trees_1000_mf040_leaf1 --final-model-name extra_trees_1000_mf040_leaf1 --models extra_trees_1000_mf040_leaf1
 ```
 
 Previous R3/PL1 comparison (keep for reference):
@@ -108,9 +117,9 @@ python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 8
 
 ## Next Work
 
-1. ~~给 V10/PL1 也提取增强特征，确认它是否能超过 R3/PL1~~ —— **已完成，V10/PL1 增强 extra_trees R² 0.452 超过 R3/PL1 R² 0.440。**
+1. ~~给 V10/PL1 也提取增强特征，确认它是否能超过 R3/PL1~~ —— **已完成，V10/PL1 tuned ExtraTrees R² 0.460 超过 R3/PL1 R² 0.440。**
 2. ~~做 NUtE 高/中/低等级分类~~ —— **已完成。Regression-to-tertile pooled accuracy 57.90%, within-1 93.71%, QWK 0.572。详见 `outputs/target_probe/nute_level_classification/NUTE_LEVEL_CLASSIFICATION.md`。**
-3. ~~增加 NUtE 上传预测 demo 模式~~ —— **已完成。`full_demo_app.py` 同时输出叶片氮浓度和 NUtE 潜力等级，NUtE final bundle 位于 `outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib`。**
+3. ~~增加 NUtE 上传预测 demo 模式~~ —— **已完成。`full_demo_app.py` 同时输出叶片氮浓度和 NUtE 潜力等级，NUtE final bundle 位于 `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib`。**
 4. ~~做初步泛化和特征解释检查~~ —— **已完成。处理间偏差稳定；特征解释显示颜色相关特征贡献最高。注意这不是严格未见品种验证。**
 5. 如果以后有自然田间整株图像，再把问题升级为株型、叶角、冠层结构与 NUtE 的关系。
 
