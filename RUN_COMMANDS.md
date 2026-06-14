@@ -193,6 +193,32 @@ TotalN:                                         MAE 0.475, RMSE 0.617, R2 0.222
 Leaf nitrogen concentration calibrated demo:    MAE 0.168, RMSE 0.221, R2 0.207
 ```
 
+Strict unseen-variety NUtE stress test:
+
+```powershell
+python -B scripts\nute_unseen_variety_check.py --include-baselines --n-repeats 10
+```
+
+Current result:
+
+```text
+Main model: extra_trees_1000_mf040_leaf1
+Split rule: 10 repeated variety-held-out splits, about 20% varieties held out each repeat
+Leakage check: max variety/group overlap = 0
+MAE 7.784, RMSE 10.537, R2 0.379
+Pearson 0.619, Spearman 0.615
+Level accuracy 59.4%, within-1 94.3%, QWK 0.590
+```
+
+Outputs:
+
+```text
+outputs/target_probe/nute_unseen_variety_check/metrics_summary.json
+outputs/target_probe/nute_unseen_variety_check/predictions.csv
+outputs/target_probe/nute_unseen_variety_check/split_summary.csv
+outputs/target_probe/nute_unseen_variety_check/NUTE_UNSEEN_VARIETY_CHECK.md
+```
+
 Booster/feature-selection check:
 
 ```text

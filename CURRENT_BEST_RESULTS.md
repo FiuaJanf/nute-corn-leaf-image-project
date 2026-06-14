@@ -9,7 +9,7 @@ The recommended scientific reporting line is now:
 
 > Can standardized maize leaf RGB images predict nitrogen utilization efficiency (`NUtE`)?
 
-Current strict validation-selected results support this shift:
+Current model-selection and stress-test results support this shift:
 
 | Target | Setting | MAE | RMSE | R2 | Role |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -19,6 +19,7 @@ Current strict validation-selected results support this shift:
 | NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | `7.710` | `10.379` | `0.440` | previous single-image main result |
 | NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | `7.624` | `10.325` | `0.452` | previous V10/PL1 baseline |
 | NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` | **current single-image research result** |
+| NUtE | V10/PL1 single-image, strict unseen-variety stress test | `7.784` | `10.537` | `0.379` | generalization check, 10 repeated variety-held-out splits |
 | NUtE | V10/PL1 single-image, enhanced `tree_vote` | `7.723` | `10.396` | `0.445` | V10/PL1 tree_vote also beats old R3 best |
 | NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` | group comparison |
 | NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` | U-Net group comparison |
@@ -29,6 +30,7 @@ Interpretation:
 - The single-image NUtE main result was improved from R3/PL1 to V10/PL1 and then lightly tuned: enhanced V10/PL1 features with tuned `extra_trees_1000_mf040_leaf1` reach **R² 0.460**, up from the V10/PL1 baseline R² 0.452 and R3/PL1 `tree_vote` R² 0.440.
 - V10/PL1 `tree_vote` alone (R² 0.445) already beats the old R3/PL1 best, confirming that V10/PL1 is the stronger view/plant combination for NUtE.
 - The improvement path is now: V10/PL1 ordinary 106 features R² 0.411 → enhanced 701 features R² 0.452 → tuned ExtraTrees R² 0.460. The final gain is small, so report it as refinement, not a breakthrough.
+- A stricter unseen-variety check was added after the main model was selected: 200 varieties, 10 repeated splits, about 20% varieties held out each time, and zero variety/group leakage. The mean test result is R² `0.379`, RMSE `10.537`, Pearson `0.619`, Spearman `0.615`, QWK `0.590`. This is lower than the fixed group split, but still far above the dummy baseline, so it supports transferable image signal while showing new-variety prediction is harder.
 - U-Net features have a modest positive effect on the NUtE group-level route (R² 0.414 → 0.425), but the current single-image winner does not use U-Net.
 - Use `best_by_validation` as the fair report number. `best_observed_test` is exploratory only.
 

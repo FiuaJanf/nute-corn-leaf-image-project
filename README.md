@@ -38,6 +38,7 @@ python train_final_model.py --view R3 --plant 1 --feature-set all --model-name h
 python analyze_predictions.py --fold-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration/view_r3__plant_1__feature_all --output-dir outputs/analysis/leaf_nitrogen_r3_pl1_all_ensemble
 python run_group_aggregate_folds.py --feature-set all --fast --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --feature-cache-dir outputs/experiments/leaf_nitrogen_concentration/_feature_cache --output-root outputs/group_aggregate_five_fold/leaf_nitrogen_all_views_plants
 python run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
+python scripts/nute_unseen_variety_check.py --include-baselines --n-repeats 10
 python optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
 python run_cnn.py --view R3 --plant 1 --model tiny_cnn --epochs 12 --batch-size 16 --image-size 128 --lr 0.0001 --image-mode raw --split-csv outputs/splits/leaf_nitrogen_concentration_75_15_10/fold_1.csv --fold-id fold_1 --output-dir outputs/cnn/leaf_nitrogen_r3_pl1_tiny_fold1_raw_img128_lr1e4
 python predict_image.py --model-bundle outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote/model_bundle.joblib image/R3/重复一/2024_XY_R1_HN_P001_R3_PL1.png
@@ -97,6 +98,7 @@ Current research direction:
 Scientific target = NUtE
 Question = Can standardized maize leaf RGB images predict nitrogen utilization efficiency?
 Current single-image result = V10/PL1 enhanced features + tuned extra_trees_1000_mf040_leaf1, RMSE 10.251, R2 0.460
+Strict unseen-variety stress test = RMSE 10.537, R2 0.379, Pearson 0.619, zero leakage overlap
 Strict group-level result with U-Net = RMSE 10.516, R2 0.425
 TotalN comparison = RMSE 0.617, R2 0.222
 ```

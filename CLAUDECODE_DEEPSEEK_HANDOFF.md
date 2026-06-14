@@ -104,6 +104,7 @@ Use these as the baseline. Do not rerun them unless code changes require verific
 | NUtE | R3/PL1 single-image, per-fold validation-selected | 7.822 | 10.524 | 0.424 | Previous NUtE single-image result |
 | NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | Previous V10/PL1 baseline |
 | NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | 7.670 | 10.251 | 0.460 | **Current best NUtE single-image result (2026-06-14 update)** |
+| NUtE | V10/PL1 single-image, strict unseen-variety stress test | 7.784 | 10.537 | 0.379 | 10 repeated variety-held-out splits; zero leakage overlap |
 | NUtE | V10/PL1 single-image, enhanced `tree_vote` (reference) | 7.723 | 10.396 | 0.445 | V10/PL1 tree_vote also beats old R3 best |
 | NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | Previous best, now replaced |
 | NUtE | group multi-image, no U-Net | 7.768 | 10.613 | 0.414 | Group-level comparison |
@@ -186,7 +187,7 @@ Priority 2 is complete: `full_demo_app.py` now loads `outputs/final_models/nute_
 
 Priority 3 is complete: regression-to-tertile NUtE classification gives accuracy `57.9%`, within-1 accuracy `93.7%`, and quadratic weighted kappa `0.572`. This is useful for high/low screening, not exact ranking.
 
-Priority 4 is partially complete: treatment-wise stability and training-support-vs-error proxies were checked. Be careful with wording: this is **not** a true unseen-variety split for V10/PL1, so do not claim proven new-genotype generalization.
+Priority 4 is complete: treatment-wise stability and training-support-vs-error proxies were checked, and a true V10/PL1 unseen-variety stress test was added in `scripts/nute_unseen_variety_check.py`. The strict 10-repeat result is MAE `7.784`, RMSE `10.537`, R2 `0.379`, Pearson `0.619`, Spearman `0.615`, QWK `0.590`, with max leakage overlap `0`.
 
 Priority 5 is complete as a lightweight explanation: tree-derived feature importance suggests color features dominate the current NUtE model (color mean rank `310.3`; 16/16 features that appear in top-20 of at least 3 folds are color-derived; most stable feature `f_index_g_ratio_skew`). Treat this as model interpretation, not causal biology.
 
@@ -200,11 +201,15 @@ Prepare concise answers for likely questions:
 - Why R2 `0.460` is meaningful but not enough for exact single-plant ranking.
 - Why the demo reports NUtE as low/medium/high potential.
 - Why U-Net is still useful in group-level work even though it is not the single-image winner.
-- What the current data cannot prove: natural field whole-plant performance and true unseen-variety generalization.
+- What the current data cannot prove: natural field whole-plant performance. Strict unseen-variety evidence is now available, but it is still a standardized leaf-image result rather than a field whole-plant result.
 
 ### Priority B: True Generalization Follow-Up
 
-If more computation is allowed, run a dedicated NUtE unseen-variety or leave-variety-group-out check using the selected V10/PL1 feature path. That is the cleanest answer to "is the model memorizing genotypes?"
+Completed in this phase: `scripts/nute_unseen_variety_check.py` runs the selected V10/PL1 feature path with repeated variety-held-out splits. Use the generated markdown report before rerunning:
+
+```text
+outputs/target_probe/nute_unseen_variety_check/NUTE_UNSEEN_VARIETY_CHECK.md
+```
 
 ### Priority C: Report/PPT Readiness
 

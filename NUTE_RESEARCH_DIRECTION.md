@@ -26,7 +26,7 @@
 
 ## Current Evidence From Our Data
 
-固定使用已有无泄漏五折分组，测试集不参与模型选择。正式汇报优先使用 strict validation-selected 结果。
+固定使用已有无泄漏五折分组，测试集不参与模型选择。正式汇报优先使用 strict validation-selected 结果；未见品种留出作为额外泛化压力测试，不和固定五折主结果混为同一口径。
 
 | Target | Setting | MAE | RMSE | R2 | Use In Report |
 | --- | --- | ---: | ---: | ---: | --- |
@@ -36,6 +36,7 @@
 | NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | 已被 V10/PL1 替代 |
 | NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | 旧 V10/PL1 基线 |
 | NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | 7.670 | 10.251 | 0.460 | **当前单图主结果** |
+| NUtE | V10/PL1 single-image, strict unseen-variety stress test | 7.784 | 10.537 | 0.379 | 未见品种泛化检查 |
 | NUtE | V10/PL1 single-image, enhanced `tree_vote` (for reference) | 7.723 | 10.396 | 0.445 | V10 tree_vote 也超过旧最优 |
 | NUtE | group multi-image, no U-Net | 7.768 | 10.613 | 0.414 | 组级对照 |
 | NUtE | group multi-image, with U-Net | 7.712 | 10.516 | 0.425 | U-Net 组级对照 |
@@ -45,6 +46,7 @@
 - 在当前标准化叶片图像数据中，`NUtE` 的可预测性明显强于 `Leaf nitrogen concentration` 和 `TotalN`。
 - NUtE 单图主结果已经从 R2 `0.424`（per-fold selection）逐步提升：R3/PL1 `tree_vote` R² `0.440` → V10/PL1 baseline `extra_trees` R² `0.452` → **V10/PL1 tuned `extra_trees_1000_mf040_leaf1` R² `0.460`**。V10/PL1 在增强 701 维特征下，`tree_vote` 自身 R² `0.445` 也已超过旧 R3/PL1 最优，确认 V10/PL1 是当前更强视角/植株组合。
 - 优化路径一致：V10/PL1 从普通 106 维 R² `0.411` → 增强 701 维 `extra_trees` R² `0.452` → tuned ExtraTrees R² `0.460`。最后一步是小幅模型调优，不应包装成质变。
+- 严格未见品种检查已经补上：200 个品种、10 次重复、每次约 20% 品种完全留作测试，品种和 group 重叠均为 0。主模型平均 R² `0.379`、RMSE `10.537`、Pearson `0.619`、Spearman `0.615`、QWK `0.590`。这比固定五折主结果低，但仍说明模型学到的不是纯粹品种记忆。
 - U-Net 对叶氮浓度连续回归没有明显增益，但对 `NUtE` 组级路径有小幅正向增益：R2 从 `0.414` 提高到 `0.425`。
 - 当前 NUtE 单图主结果没有使用 U-Net；组级 + U-Net 结果说明前面的 U-Net/mask/多图聚合工作仍然有价值，只是暂时不是单图最优路径。
 
@@ -73,7 +75,7 @@
 
 推荐表述：
 
-> 我们一开始做的是叶片氮浓度预测，应用意义是田间快速氮素诊断。但结合老师提出的科研问题和现有实验结果，我们把主线调整为：叶片图像表型是否能预测玉米氮利用效率 NUtE。我们用同一套无泄漏五折划分比较了叶氮浓度、TotalN 和 NUtE，发现 NUtE 的 R2 最高。经过视角/植株扫描、增强特征和 tuned ExtraTrees 优化，V10/PL1 增强 701 维特征的单图 NUtE 达到 R² 0.460（RMSE 10.25），说明标准化叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
+> 我们一开始做的是叶片氮浓度预测，应用意义是田间快速氮素诊断。但结合老师提出的科研问题和现有实验结果，我们把主线调整为：叶片图像表型是否能预测玉米氮利用效率 NUtE。我们用同一套无泄漏五折划分比较了叶氮浓度、TotalN 和 NUtE，发现 NUtE 的 R2 最高。经过视角/植株扫描、增强特征和 tuned ExtraTrees 优化，V10/PL1 增强 701 维特征的单图 NUtE 达到 R² 0.460（RMSE 10.25），说明标准化叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。进一步做未见品种压力测试后，R² 约 0.379、Pearson 约 0.619，说明新材料泛化难度更高，但模型仍保留可迁移信号。
 
 可以强调：
 
@@ -85,6 +87,7 @@
 
 - 当前数据是黑色背景标准化叶片图像，不是自然田间整株图像。
 - 因此现阶段应说“标准化叶片图像表型”，不要直接说已经完成“田间整株株型预测氮利用效率”。
+- 未见品种结果是压力测试，不是新的最高分。它的意义是回答“是否只记住品种/材料”的追问。
 - best-observed-test 只能作为探索线索，正式汇报数字使用 validation-selected 结果。
 
 ## Reproduce Commands
@@ -100,6 +103,14 @@ Train the final demo bundle:
 ```powershell
 python -B scripts\nute_booster_experiments.py --only-save-final-model --save-final-model-dir outputs\final_models\nute_v10_pl1_extra_trees_1000_mf040_leaf1 --final-model-name extra_trees_1000_mf040_leaf1 --models extra_trees_1000_mf040_leaf1
 ```
+
+Strict unseen-variety stress test:
+
+```powershell
+python -B scripts\nute_unseen_variety_check.py --include-baselines --n-repeats 10
+```
+
+Output: `outputs/target_probe/nute_unseen_variety_check/NUTE_UNSEEN_VARIETY_CHECK.md`
 
 Previous R3/PL1 comparison (keep for reference):
 
@@ -120,8 +131,9 @@ python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 8
 1. ~~给 V10/PL1 也提取增强特征，确认它是否能超过 R3/PL1~~ —— **已完成，V10/PL1 tuned ExtraTrees R² 0.460 超过 R3/PL1 R² 0.440。**
 2. ~~做 NUtE 高/中/低等级分类~~ —— **已完成。Regression-to-tertile pooled accuracy 57.90%, within-1 93.71%, QWK 0.572。详见 `outputs/target_probe/nute_level_classification/NUTE_LEVEL_CLASSIFICATION.md`。**
 3. ~~增加 NUtE 上传预测 demo 模式~~ —— **已完成。`full_demo_app.py` 同时输出叶片氮浓度和 NUtE 潜力等级，NUtE final bundle 位于 `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib`。**
-4. ~~做初步泛化和特征解释检查~~ —— **已完成。处理间偏差稳定；特征解释显示颜色相关特征贡献最高。注意这不是严格未见品种验证。**
-5. 如果以后有自然田间整株图像，再把问题升级为株型、叶角、冠层结构与 NUtE 的关系。
+4. ~~做初步泛化和特征解释检查~~ —— **已完成。处理间偏差稳定；特征解释显示颜色相关特征贡献最高。**
+5. ~~补严格未见品种泛化检查~~ —— **已完成。V10/PL1 tuned ExtraTrees 在 10 次未见品种留出中 R² 0.379、RMSE 10.537、Pearson 0.619，泄漏重叠为 0。**
+6. 如果以后有自然田间整株图像，再把问题升级为株型、叶角、冠层结构与 NUtE 的关系。
 
 ## NUtE Level Classification (Regression-to-Tertile)
 

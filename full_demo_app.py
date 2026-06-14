@@ -110,6 +110,9 @@ CSV_PATHS = {
         "outputs/target_probe/nute_r3_pl1_enhanced_global_selection/"
         "view_r3__plant_1__feature_all/global_validation_selection.json"
     ),
+    "nute_unseen_variety": Path(
+        "outputs/target_probe/nute_unseen_variety_check/metrics_summary.json"
+    ),
     "nute_view_scan": Path("outputs/target_probe/nute_view_scan_regular_features/view_scan_summary.csv"),
     "totaln_single_aggregate": Path(
         "outputs/target_probe/totaln_r3_pl1_5fold_fast/"
@@ -912,9 +915,36 @@ def best_nute_metrics() -> dict[str, object]:
     )
 
 
+def nute_unseen_variety_metrics() -> dict[str, object] | None:
+    data = read_json(CSV_PATHS["nute_unseen_variety"])
+    if not data or not isinstance(data.get("main_model_test_summary"), dict):
+        return None
+    row = data["main_model_test_summary"]
+    return {
+        "model": str(row.get("model", "extra_trees_1000_mf040_leaf1")),
+        "mae": float(row.get("mae_mean", 7.784)),
+        "rmse": float(row.get("rmse_mean", 10.537)),
+        "r2": float(row.get("r2_mean", 0.379)),
+        "pearson": float(row.get("pearson_mean", 0.619)),
+        "spearman": float(row.get("spearman_mean", 0.615)),
+        "qwk": float(row.get("qwk_mean", 0.590)),
+        "level_accuracy": float(row.get("level_accuracy_mean", 0.594)),
+        "within_1_accuracy": float(row.get("within_1_accuracy_mean", 0.943)),
+        "repeats": int(data.get("n_repeats", row.get("repeats", 10))),
+        "varieties": int(data.get("varieties", 200)),
+        "max_leakage_overlap": int(data.get("max_leakage_overlap", 0)),
+    }
+
+
 def research_target_table() -> pd.DataFrame:
     leaf = hybrid_metrics()
     nute_single = best_nute_metrics()
+    nute_unseen = nute_unseen_variety_metrics() or {
+        "model": "extra_trees_1000_mf040_leaf1",
+        "mae": 7.784,
+        "rmse": 10.537,
+        "r2": 0.379,
+    }
     totaln_single = aggregate_mean_metrics(
         CSV_PATHS["totaln_single_aggregate"],
         {"mae": 0.475, "rmse": 0.617, "r2": 0.222},
@@ -956,6 +986,14 @@ def research_target_table() -> pd.DataFrame:
                 "mae": float(nute_single["mae"]),
                 "rmse": float(nute_single["rmse"]),
                 "r2": float(nute_single["r2"]),
+            },
+            {
+                "target": "NUtE",
+                "scope": "V10/PL1 单图，未见品种留出",
+                "model": str(nute_unseen["model"]),
+                "mae": float(nute_unseen["mae"]),
+                "rmse": float(nute_unseen["rmse"]),
+                "r2": float(nute_unseen["r2"]),
             },
             {
                 "target": "NUtE",
@@ -1116,6 +1154,7 @@ def overview_page() -> bytes:
     metrics = hybrid_metrics()
     group_metrics = group_regression_metrics()
     nute_metrics = best_nute_metrics()
+    nute_unseen = nute_unseen_variety_metrics()
     nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
     cards = [
         ("有效图片", stats["images"], "包含不同视角和 PL1 / PL2 重复拍摄"),
@@ -1128,6 +1167,8 @@ def overview_page() -> bytes:
         cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
     if nute_metrics:
         cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "V10/PL1 单图 + 全局验证选择 extra_trees"))
+    if nute_unseen:
+        cards.append(("未见品种 R²", f"{nute_unseen['r2']:.3f}", "10 次按品种留出，无品种重叠"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
@@ -1177,6 +1218,13 @@ def overview_page() -> bytes:
         RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
         这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题。
       </div>''' if nute_metrics else ""
+    }
+    {
+      f'''<div class="notice">
+        严格未见品种检查中，测试品种完全不进入训练集，{nute_unseen["repeats"]} 次重复平均 RMSE {nute_unseen["rmse"]:.3f}、
+        R² {nute_unseen["r2"]:.3f}、Pearson {nute_unseen["pearson"]:.3f}，泄漏重叠数 {nute_unseen["max_leakage_overlap"]}。
+        这说明新材料泛化更难，但仍存在可迁移的图像表型信号。
+      </div>''' if nute_unseen else ""
     }
     {
       f'''<div class="notice">
@@ -1438,6 +1486,7 @@ def experiments_page() -> bytes:
     group_metrics = group_regression_metrics()
     target_table = research_target_table()
     nute_view_scan = read_csv(CSV_PATHS["nute_view_scan"])
+    nute_unseen = nute_unseen_variety_metrics()
     nute_group_no = group_regression_metrics(CSV_PATHS["group_nute_no_unet"])
     nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
     view = read_csv(CSV_PATHS["view_summary"])
@@ -1475,12 +1524,20 @@ def experiments_page() -> bytes:
     汇报时建议把核心问题表述为：标准化玉米叶片 RGB 图像能否预测氮利用效率 NUtE？
     叶片氮浓度保留为应用诊断线，TotalN 作为对照线。
   </div>
-  {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=6)}
+  {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=7)}
   <div class="muted">
     表中 NUtE 单图主结果采用 V10/PL1 增强 701 维特征和跨五折统一验证集选择的 extra_trees；
+    未见品种留出是更严格的泛化压力测试，不能直接和固定五折主结果混为同一口径；
     组级结果采用严格 validation-selected 数字。
     best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
   </div>
+  {
+    f'''<div class="notice">
+      未见品种泛化检查：{nute_unseen["varieties"]} 个品种，{nute_unseen["repeats"]} 次重复，每次约 20% 品种完全留作测试。
+      主模型平均 R² {nute_unseen["r2"]:.3f}、RMSE {nute_unseen["rmse"]:.3f}、Pearson {nute_unseen["pearson"]:.3f}、
+      QWK {nute_unseen["qwk"]:.3f}，最大泄漏重叠 {nute_unseen["max_leakage_overlap"]}。
+    </div>''' if nute_unseen else ""
+  }
   {
     f'''<div class="notice">
       U-Net 对 NUtE 组级回归有正向增益：R² 从 {nute_group_no["r2"]:.3f} 提高到 {nute_group_unet["r2"]:.3f}，

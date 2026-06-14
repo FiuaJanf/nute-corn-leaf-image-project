@@ -583,6 +583,7 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 | NUtE | R3/PL1 single-image, per-fold validation-selected | `7.822` | `10.524` | `0.424` |
 | NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | `7.710` | `10.379` | `0.440` |
 | NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | `7.624` | `10.325` | `0.452` |
+| NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` |
 | NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` |
 | NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` |
 
@@ -591,7 +592,7 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 - `NUtE` 作为科研汇报主线。
 - `Leaf nitrogen concentration` 作为田间快速诊断 demo 线。
 - `TotalN` 作为对照线，不再作为核心卖点。
-- NUtE 单图当前主结果采用增强 R3/PL1 特征和跨五折统一验证选择的 `tree_vote`，比每折单独选模型更稳定。
+- NUtE 单图当前主结果采用 V10/PL1 增强 701 维特征和 tuned `extra_trees_1000_mf040_leaf1`，比旧 R3/PL1 `tree_vote` 更强。
 - U-Net/mask/组级多图特征继续保留，因为它们在 NUtE 组级路径上已有小幅正向增益；但当前单图主结果不是由 U-Net 取得。
 - 汇报时必须说明当前图像是黑色背景标准化叶片图，不是自然田间整株图像，避免把结论夸大成完整田间株型识别。
 
@@ -632,4 +633,37 @@ scripts/nute_booster_experiments.py
 
 ```text
 outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib
+```
+
+## 19. NUtE 未见品种泛化检查
+
+为了回答老师可能追问的“模型是不是记住了品种/材料，而不是学到可迁移的图像表型信号”，新增了严格未见品种压力测试：
+
+```text
+scripts/nute_unseen_variety_check.py
+```
+
+协议：
+- 输入仍然是 V10/PL1 增强 701 维特征。
+- 目标为 `NUtE`。
+- 按 `variety` 划分，测试品种完全不进入训练或验证。
+- 10 次重复；每次约 20% 品种作为测试，15% 作为验证。
+- 同时检查 `variety` 和 `group_plot_rep_n` 是否有 train/val/test 重叠。
+
+主要结果：
+
+| 设置 | MAE | RMSE | R2 | Pearson | Spearman | QWK |
+|---|---:|---:|---:|---:|---:|---:|
+| V10/PL1 tuned ExtraTrees，未见品种 10 次重复 | `7.784` | `10.537` | `0.379` | `0.619` | `0.615` | `0.590` |
+
+补充：
+- `max_leakage_overlap = 0`，没有检测到品种或 group 泄漏。
+- dummy baseline 的 R2 接近 0，说明主模型不是只靠均值预测。
+- 未见品种 R2 低于固定 group split 的 `0.460`，说明新材料泛化确实更难。
+- 但 R2 `0.379`、Pearson `0.619` 仍是正信号，可以在汇报中说“标准化叶片图像对 NUtE 有可迁移的表型信号”，不能说已经完成自然田间整株泛化。
+
+输出目录：
+
+```text
+outputs/target_probe/nute_unseen_variety_check/
 ```
