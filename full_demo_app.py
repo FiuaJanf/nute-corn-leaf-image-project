@@ -1127,7 +1127,7 @@ def overview_page() -> bytes:
     if group_metrics:
         cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
     if nute_metrics:
-        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "R3/PL1 单图 + 全局验证选择 tree_vote"))
+        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "V10/PL1 单图 + 全局验证选择 extra_trees"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
@@ -1156,8 +1156,8 @@ def overview_page() -> bytes:
   <aside class="panel">
     <h2 class="section-title">当前结论</h2>
     <div class="notice">
-      单图上传 demo 仍预测叶片氮浓度，适合做田间快速诊断原型；科研汇报主线改为比较
-      Leaf nitrogen concentration、TotalN 与 NUtE 三个 Y 的可预测性，当前 NUtE 的信号最强。
+      单图上传 demo 同时输出叶片氮浓度和 NUtE 潜力等级：叶片氮浓度适合做田间快速诊断原型；
+      NUtE 适合支撑科研汇报中“图像表型能否反映氮利用效率”的问题。
     </div>
     <table>
       <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
@@ -1173,7 +1173,7 @@ def overview_page() -> bytes:
     }
     {
       f'''<div class="notice">
-        NUtE 单图优化后，采用 R3/PL1 增强特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
+        NUtE 单图优化后，采用 V10/PL1 增强 701 维特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
         RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
         这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题。
       </div>''' if nute_metrics else ""
@@ -1215,6 +1215,18 @@ def save_upload(data: bytes, filename: str, upload_dir: Path) -> Path:
         return Path(f.name)
 
 
+def normalize_upload_filename(filename: str, index: int) -> str:
+    name = Path(filename).name.strip() or f"uploaded_{index:02d}.jpg"
+    suffix = Path(name).suffix.lower()
+    valid_suffixes = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff"}
+    if suffix in valid_suffixes and Path(name).stem:
+        return name
+    bare_ext = name.lower().lstrip(".")
+    if bare_ext in {"jpg", "jpeg", "png", "bmp", "tif", "tiff"}:
+        return f"uploaded_{index:02d}.{bare_ext}"
+    return f"uploaded_{index:02d}.jpg"
+
+
 def result_page(
     results: list[dict[str, object]],
     csv_path: Path | None = None,
@@ -1226,6 +1238,28 @@ def result_page(
     score = float(aggregate["value"])
     band_class = str(aggregate["band_class"])
     band_label = str(aggregate["band_label"])
+    nute_values = np.asarray(
+        [
+            float(item["nute_prediction"])
+            for item in results
+            if item.get("nute_prediction") is not None
+        ],
+        dtype=float,
+    )
+    has_nute = bool(len(nute_values))
+    nute_aggregate = None
+    if has_nute:
+        nute_value = float(np.median(nute_values)) if len(nute_values) >= 3 else float(np.mean(nute_values))
+        nute_class, nute_label = nute_band(nute_value)
+        nute_aggregate = {
+            "value": nute_value,
+            "label": nute_label,
+            "class": nute_class,
+            "mean": float(np.mean(nute_values)),
+            "std": float(np.std(nute_values, ddof=1)) if len(nute_values) > 1 else 0.0,
+            "min": float(np.min(nute_values)),
+            "max": float(np.max(nute_values)),
+        }
     feature_rows = "".join(
         f"<tr><td>{html.escape(display_feature_name(name))}</td><td class='num'>{value:.5f}</td></tr>"
         for name, value in first["feature_preview"]
@@ -1335,6 +1369,12 @@ def result_page(
     NUtE 值按训练集三分位阈值映射为低/中/高潜力等级。连续值 RMSE 约 10.3，不宜做精确排名；
     建议用于材料氮高效 vs 氮低效的两端初筛。当前基于标准化黑色背景叶片图像，结论不适用于田间整株冠层。
   </div>
+  <div class="summary-grid">
+    <div class="summary-tile"><span>{html.escape(str(aggregate["scope_label"]))}综合 NUtE</span><b>{nute_aggregate["value"]:.2f}</b></div>
+    <div class="summary-tile"><span>综合潜力等级</span><b>{html.escape(str(nute_aggregate["label"]))}</b></div>
+    <div class="summary-tile"><span>逐图均值</span><b>{nute_aggregate["mean"]:.2f}</b></div>
+    <div class="summary-tile"><span>范围</span><b>{nute_aggregate["min"]:.2f}-{nute_aggregate["max"]:.2f}</b></div>
+  </div>
   <div class="muted">
     分界阈值：低 &le; {NUTE_LOW_CUT:.1f}，中 &le; {NUTE_HIGH_CUT:.1f}，高 > {NUTE_HIGH_CUT:.1f}
     | 参考：五折分类 within-1 accuracy 93.7%，QWK 0.572
@@ -1437,7 +1477,8 @@ def experiments_page() -> bytes:
   </div>
   {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=6)}
   <div class="muted">
-    表中 NUtE 单图结果采用跨五折统一验证集选择的 tree_vote；组级结果采用严格 validation-selected 数字。
+    表中 NUtE 单图主结果采用 V10/PL1 增强 701 维特征和跨五折统一验证集选择的 extra_trees；
+    组级结果采用严格 validation-selected 数字。
     best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
   </div>
   {
@@ -1451,7 +1492,8 @@ def experiments_page() -> bytes:
   <h2 class="section-title">NUtE 视角/植株位点筛查</h2>
   {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
   <div class="muted">
-    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；增强 396 维特征后，R3/PL1 的单图结果进一步提升到 R² 0.440。
+    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；
+    增强 701 维特征后，V10/PL1 extra_trees 达到 R² 0.452，超过旧 R3/PL1 tree_vote 的 R² 0.440。
   </div>
 </section>
 {
@@ -1526,8 +1568,8 @@ def methods_page() -> bytes:
       不同植株位置图片不会被拆到训练集和测试集两边。`leaking_group_count` 用来检查是否存在跨集合泄漏。
     </div>
     <div class="notice">
-      品种跨集合更准确地说是“品种泛化风险”，不是默认意义的数据泄漏。项目额外做了未见品种划分验证，
-      结果与主实验接近，说明当前瓶颈主要不是品种记忆。
+      品种跨集合更准确地说是“品种泛化风险”，不是默认意义的数据泄漏。当前 V10/PL1 泛化检查没有真正的未见品种测试，
+      但处理间偏差稳定，训练样本量与测试误差几乎无相关，暂未看到明显按品种样本量记忆的迹象。
     </div>
   </div>
 </section>
@@ -1711,7 +1753,8 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                 raise ValueError(f"一次最多上传 {UPLOAD_LIMIT} 张图片。")
 
             results = []
-            for image_bytes, filename in uploads:
+            for index, (image_bytes, filename) in enumerate(uploads, start=1):
+                filename = normalize_upload_filename(filename, index)
                 upload_path = save_upload(image_bytes, filename, self.upload_dir)
                 # Always predict leaf nitrogen with the default model
                 pred, target_column, best_model, feature_set, feature_preview = predict_image(
@@ -1750,6 +1793,20 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                 )
 
             aggregate = aggregate_results(results, sample_scope)
+            nute_values = [
+                float(item["nute_prediction"])
+                for item in results
+                if item.get("nute_prediction") is not None
+            ]
+            aggregate_nute_prediction = None
+            aggregate_nute_label = None
+            if nute_values:
+                aggregate_nute_prediction = (
+                    float(np.median(nute_values))
+                    if len(nute_values) >= 3
+                    else float(np.mean(nute_values))
+                )
+                _, aggregate_nute_label = nute_band(aggregate_nute_prediction)
             csv_path = None
             if len(results) > 1:
                 csv_path = self.upload_dir / f"batch_predictions_{int(time.time())}.csv"
@@ -1759,6 +1816,8 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                             "sample_scope": aggregate["scope"],
                             "aggregate_prediction": aggregate["value"],
                             "aggregate_band": aggregate["band_label"],
+                            "aggregate_nute_prediction": aggregate_nute_prediction,
+                            "aggregate_nute_label": aggregate_nute_label,
                             "filename": item["filename"],
                             "prediction": item["prediction"],
                             "prediction_delta": float(item["prediction"]) - float(aggregate["value"]),

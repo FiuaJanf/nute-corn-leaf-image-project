@@ -196,7 +196,8 @@ Calibration was not better in this run:
 
 ```text
 Global calibrated selection: tree_vote_calibrated, RMSE 10.434, R2 0.434
-Keep uncalibrated tree_vote as the current NUtE single-image main result.
+Keep the uncalibrated model path; the current NUtE single-image main result is
+V10/PL1 enhanced `extra_trees` (RMSE 10.325, R2 0.452).
 ```
 
 NUtE view/plant scan using ordinary 106-feature caches:
@@ -219,6 +220,7 @@ Current scan top rows:
 V10/PL1 ordinary features: R2 0.411, RMSE 10.708
 R3/PL1 ordinary features:  R2 0.411, RMSE 10.645
 R3/PL1 enhanced features + global tree_vote: R2 0.440, RMSE 10.379
+V10/PL1 enhanced features + global extra_trees: R2 0.452, RMSE 10.325  ← current best
 ```
 
 Group-level NUtE comparison:
@@ -321,4 +323,73 @@ Optimized true concentration level search:
 
 ```powershell
 python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_optimization
-python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svc_tuning --feature-sets color color_texture color_vegetation_texture all --models svc_rbf_c05 svc_rbf_c1 svc_
+python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svc_tuning --feature-sets color color_texture color_vegetation_texture all --models svc_rbf_c05 svc_rbf_c1 svc_rbf_c2 svc_rbf_c3 svc_rbf_c5 svc_rbf_c10
+python -B optimize_true_nitrogen_levels_from_regression.py --output-dir outputs/nitrogen_level_classifier/true_level_regression_cutoffs_smoke --feature-sets color color_texture all --models ridge select60_bayesian gradient_boosting tree_vote svr_rbf
+python -B ensemble_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svm_ensemble
+```
+
+Current optimized true-level result:
+
+```text
+R3 / PL1 / validation-selected top-4 SVM hard-vote ensemble:
+Accuracy 0.521, balanced accuracy 0.516, Macro-F1 0.513
+```
+
+Nitrogen treatment state, mapping `0N/LN/HN` to low/medium/high:
+
+```powershell
+python -B nitrogen_level_classifier.py train --label-mode treatment --output-dir outputs/nitrogen_level_classifier/r3_pl1_treatment
+```
+
+Run the separate level-classification demo:
+
+```powershell
+python -B nitrogen_level_demo_app.py --host 127.0.0.1 --port 8772 --open-browser
+```
+
+You can also double-click:
+
+```text
+start_level_demo.bat
+```
+
+## Start Local Chinese Demo
+
+```powershell
+python -B demo_app.py --host 127.0.0.1 --port 8765 --open-browser
+```
+
+Keep this terminal window open, then open:
+
+```text
+http://127.0.0.1:8765
+```
+
+Demo default model:
+
+```text
+outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble/model_bundle.joblib
+```
+
+You can also double-click:
+
+```text
+start_demo.bat
+```
+
+If the browser does not open automatically:
+
+1. Make sure the terminal shows `Demo running at http://127.0.0.1:8765`.
+2. Do not close that terminal window while using the demo.
+3. Manually paste `http://127.0.0.1:8765` into Chrome or Edge.
+4. If port 8765 is occupied, run another port:
+
+```powershell
+python -B demo_app.py --host 127.0.0.1 --port 8766
+```
+
+Then open:
+
+```text
+http://127.0.0.1:8766
+```

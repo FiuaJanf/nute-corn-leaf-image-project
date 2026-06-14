@@ -37,15 +37,17 @@ Project root:
 D:\111课程实验
 ```
 
-Latest important commits before this handoff:
+Latest important commits before this audit:
 
 ```text
-6a1e6b7 feat: improve nute model selection
-5d055af feat: add nute research target workflow
-9b9f807 feat: show per-image processing previews
+10c4627 docs: add claude deepseek handoff
+f4300b0 fix: finalize v10 nute handoff and demo entrypoint
+ebb79e1 feat: V10/PL1 enhanced extra_trees becomes new NUtE main result (R² 0.452 > 0.440)
+3e38642 feat: add NUtE level classification via regression-to-tertile
+cfff4aa feat: add NUtE demo mode, generalization check, and feature explainability
 ```
 
-The worktree was clean before this handoff file was created.
+Always run `git status --short` first; previous handoff edits may be present if the current audit commit has not been applied yet.
 
 Key files to read first:
 
@@ -97,7 +99,7 @@ Use these as the baseline. Do not rerun them unless code changes require verific
 
 | Target | Setting | MAE | RMSE | R2 | Notes |
 | --- | --- | ---: | ---: | ---: | --- |
-| Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | Current upload demo target |
+| Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | Application demo target |
 | TotalN | R3/PL1 single-image five-fold | 0.475 | 0.617 | 0.222 | Comparison only |
 | NUtE | R3/PL1 single-image, per-fold validation-selected | 7.822 | 10.524 | 0.424 | Previous NUtE single-image result |
 | NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | **Current best NUtE single-image result (2026-06-14 update)** |
@@ -134,7 +136,7 @@ The V10/PL1 enhanced feature cache must be generated before the fold run (it doe
 python -B extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
 ```
 
-This extracts 701 feature columns for 1245 V10/PL1 images (takes ~4-5 min for 1245 images). Then run the 5-fold:
+This extracts 701 feature columns for 1245 V10/PL1 images (takes ~4-5 min for 1245 images). The finished V10/PL1 run is now the current main result.
 
 ## Already Tested, Do Not Waste Time Repeating
 
@@ -150,7 +152,7 @@ Global validation-selected calibrated model:
 tree_vote_calibrated, RMSE 10.434, R2 0.434
 ```
 
-This is worse than uncalibrated `tree_vote` R2 `0.440`, so do not use calibration as the main result unless new features change the situation.
+This is worse than the uncalibrated R3/PL1 `tree_vote` R2 `0.440` and far below the current V10/PL1 `extra_trees` R2 `0.452`, so do not use calibration as the main result unless new features change the situation.
 
 2. Ordinary 106-feature view scan:
 
@@ -171,23 +173,59 @@ Interpretation:
 
 - PL1 is clearly better than PL2.
 - V10/PL1 and R3/PL1 are both promising under ordinary features.
-- R3/PL1 enhanced features currently win with R2 `0.440`.
+- V10/PL1 enhanced 701-feature `extra_trees` currently wins with R2 `0.452`.
 
 3. Nitrogen level classification has already been heavily optimized. It is no longer the main research line. Do not spend the next phase trying to squeeze another tiny classification gain unless the user explicitly asks.
 
+## Completed Priorities, Do Not Re-Run Blindly
+
+Priority 1 is complete: V10/PL1 enhanced 701-feature `extra_trees` is the current NUtE single-image main result, with MAE `7.624`, RMSE `10.325`, R2 `0.452`.
+
+Priority 2 is complete: `full_demo_app.py` now loads `outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib` and shows uploaded-image NUtE potential levels alongside the leaf nitrogen concentration output.
+
+Priority 3 is complete: regression-to-tertile NUtE classification gives accuracy `57.9%`, within-1 accuracy `93.7%`, and quadratic weighted kappa `0.572`. This is useful for high/low screening, not exact ranking.
+
+Priority 4 is partially complete: treatment-wise stability and training-support-vs-error proxies were checked. Be careful with wording: this is **not** a true unseen-variety split for V10/PL1, so do not claim proven new-genotype generalization.
+
+Priority 5 is complete as a lightweight explanation: tree-derived feature importance suggests color features dominate the current NUtE model (color mean rank `310.3`; 16/16 features that appear in top-20 of at least 3 folds are color-derived; most stable feature `f_index_g_ratio_skew`). Treat this as model interpretation, not causal biology.
+
 ## Next Best Work, Quality Priority
 
-### Priority 1: Test Enhanced V10/PL1 For NUtE
+### Priority A: Teacher-Facing Scientific QA
 
-Reason:
+Prepare concise answers for likely questions:
 
-- Ordinary V10/PL1 is essentially tied with ordinary R3/PL1.
-- R3/PL1 improved from ordinary R2 about `0.411` to enhanced R2 `0.440`.
-- Therefore V10/PL1 enhanced features are the most plausible next improvement.
+- Why NUtE is the main scientific line instead of TotalN or leaf nitrogen concentration.
+- Why R2 `0.452` is meaningful but not enough for exact single-plant ranking.
+- Why the demo reports NUtE as low/medium/high potential.
+- Why U-Net is still useful in group-level work even though it is not the single-image winner.
+- What the current data cannot prove: natural field whole-plant performance and true unseen-variety generalization.
 
-Run:
+### Priority B: True Generalization Follow-Up
+
+If more computation is allowed, run a dedicated NUtE unseen-variety or leave-variety-group-out check using the selected V10/PL1 feature path. That is the cleanest answer to "is the model memorizing genotypes?"
+
+### Priority C: Report/PPT Readiness
+
+Update the final report or PPT around this story:
+
+```text
+Leaf nitrogen concentration = application diagnosis line
+NUtE = main scientific question
+TotalN = comparison line
+V10/PL1 enhanced extra_trees = current best single-image NUtE result
+NUtE low/medium/high = most defensible demo output
+```
+
+Do not spend API budget trying tiny model tweaks before the narrative, plots, and caveats are clean.
+
+## Commands You May Need
+
+Current best V10/PL1 NUtE single-image reproduction:
 
 ```powershell
+python -B extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+
 python -B run_split_folds.py `
   --target NUtE `
   --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 `
@@ -199,97 +237,7 @@ python -B run_split_folds.py `
   --output-root outputs/target_probe/nute_v10_pl1_enhanced_global_selection
 ```
 
-After running, inspect:
-
-```text
-outputs/target_probe/nute_v10_pl1_enhanced_global_selection/view_v10__plant_1__feature_all/five_fold_model_summary.csv
-outputs/target_probe/nute_v10_pl1_enhanced_global_selection/view_v10__plant_1__feature_all/global_validation_selection.json
-```
-
-Important check:
-
-- Open one fold `run_summary.json`.
-- Confirm `features` is around `396`, not `106`.
-- If it is `106`, the enhanced feature extraction path did not fire; inspect `corn_nitrogen_ai/features.py` and the cache path logic before interpreting the result.
-
-Decision rule:
-
-- If V10/PL1 enhanced R2 > `0.440`, update the project to make it the NUtE single-image main result.
-- If not, keep R3/PL1 enhanced `tree_vote` as the main result and report V10/PL1 as a close but not better alternative.
-
-### Priority 2: Add A Real NUtE Demo Mode Only If There Is A Saved Model Bundle
-
-Current `full_demo_app.py` upload prediction still uses the leaf nitrogen concentration model. It only **shows NUtE research results**, it does not yet predict NUtE for uploaded images.
-
-Quality route:
-
-1. Inspect `train_final_model.py` and `predict_image.py`.
-2. Train/save a final NUtE single-image bundle for the selected view/plant/model if the code supports `--target NUtE` and `tree_vote`.
-3. Add an explicit demo mode:
-
-```text
-叶片氮浓度预测（应用诊断）
-NUtE 潜力预测（科研原型）
-```
-
-4. For NUtE, consider showing high/medium/low potential rather than overclaiming precise continuous values.
-
-Do not simply relabel the current leaf-nitrogen demo output as NUtE. That would be wrong.
-
-### Priority 3: NUtE High/Medium/Low Classification
-
-Reason:
-
-- The continuous RMSE is about `10.4`, so exact NUtE values are not precise enough for fine ranking.
-- A tertile or ordinal high/medium/low result may be more useful for teacher-facing demo and breeding-screening language.
-
-Suggested approach:
-
-- Use train-fold tertile cutoffs to avoid test leakage.
-- Report accuracy, macro-F1, within-1 accuracy, and quadratic weighted kappa if possible.
-- Compare against regression-to-tertile from the current `tree_vote` predictions before building a new classifier.
-
-Do this after Priority 1 unless the user asks for demo usability first.
-
-### Priority 4: Generalization Check
-
-Teacher may ask whether the model memorizes varieties or treatments.
-
-Useful checks:
-
-- Unseen-variety split for NUtE.
-- Treatment-wise error for NUtE.
-- Residual plot or error by nitrogen treatment.
-
-Do not overcomplicate this unless preparing final report/PPT.
-
-### Priority 5: Explainability
-
-For scientific reporting, add a concise interpretation of what image features matter.
-
-Low-cost options:
-
-- Feature group ablation for NUtE: color, vegetation, texture, shape.
-- Tree-based feature importance from `extra_trees` or `random_forest`.
-- Permutation importance on the validation split.
-
-Avoid heavy SHAP unless necessary.
-
-## Commands You May Need
-
-Current best R3/PL1 NUtE single-image command:
-
-```powershell
-python -B run_split_folds.py `
-  --target NUtE `
-  --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 `
-  --view R3 `
-  --plant 1 `
-  --feature-set all `
-  --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv `
-  --fast `
-  --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
-```
+Historical R3/PL1 comparison remains in `outputs/target_probe/nute_r3_pl1_enhanced_global_selection`.
 
 Group-level NUtE no U-Net:
 
@@ -337,7 +285,7 @@ python -m py_compile full_demo_app.py corn_nitrogen_ai/run_split_folds.py optimi
 - View/plant scan table.
 - U-Net clarification.
 
-It does not yet have a true uploaded-image NUtE prediction mode. Add that only after saving a proper NUtE model bundle.
+It now has a true uploaded-image NUtE potential mode through `outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib`. Keep the wording as "research prototype / potential level" rather than exact continuous-value ranking.
 
 ## Reporting Language
 
@@ -346,13 +294,13 @@ Good teacher-facing statement:
 ```text
 我们不是只做一个会跑的 demo，而是在比较不同氮素性状与叶片图像表型之间的关系。
 叶片氮浓度适合做应用诊断，TotalN 受整株生物量影响较大，当前数据中 NUtE 的图像可预测性最高。
-R3/PL1 单图增强特征结合全局验证选择的 tree_vote 可达到 R2 0.440，说明叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
+V10/PL1 单图增强 701 维特征结合全局验证选择的 extra_trees 可达到 R2 0.452，说明叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
 但当前数据是标准化黑色背景叶片图，不是自然田间整株图像，所以结论应限定为“标准化叶片图像表型能反映 NUtE 的一部分变异”。
 ```
 
 Important caveats:
 
-- R2 `0.440` is meaningful but not laboratory-grade quantification.
+- R2 `0.452` is meaningful but not laboratory-grade quantification.
 - RMSE about `10.4` NUtE units means use it for screening/trend/potential, not exact value ranking.
 - Do not claim whole-plant field architecture unless new field images are available.
 - Do not use `best_observed_test` as the formal number.
@@ -374,4 +322,20 @@ git add <changed files>
 git commit -m "..."
 ```
 
-Keep outputs under `outputs/`; they are generally ignored by git. Commit code and documentation, not large ge
+Keep outputs under `outputs/`; they are generally ignored by git. Commit code and documentation, not large generated outputs unless the repo already tracks a specific small summary file.
+
+## Text-Only / DeepSeek Notes
+
+DeepSeek may not reliably inspect screenshots or visual layout. Use text outputs:
+
+- Read HTML text from `full_demo_app.py` or use browser DOM text if available.
+- Use CSV/JSON summaries instead of screenshots for numeric claims.
+- If doing PPT or visual report later, require a render/visual QA pass before final delivery.
+
+End goal for the next phase:
+
+1. Prepare teacher-facing scientific QA and report/PPT materials around the V10/PL1 NUtE story.
+2. Run a true unseen-variety / leave-variety-group-out NUtE check only if there is enough time and compute.
+3. Keep the demo stable: leaf nitrogen concentration for application diagnosis, NUtE potential level for research prototype.
+4. Avoid tiny leaderboard chasing unless it directly improves the report narrative or answers a teacher question.
+5. Verify pages/scripts and commit code plus documentation changes.

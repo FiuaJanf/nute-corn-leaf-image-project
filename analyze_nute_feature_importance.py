@@ -21,7 +21,7 @@ import pandas as pd
 # ---------------------------------------------------------------------------
 # Paths
 # ---------------------------------------------------------------------------
-BASE_DIR = Path("/sessions/upbeat-beautiful-archimedes/mnt/111课程实验")
+BASE_DIR = Path(__file__).resolve().parent
 OUTPUT_DIR = BASE_DIR / "outputs" / "target_probe" / "nute_level_classification"
 FOLD_DIR = (
     BASE_DIR

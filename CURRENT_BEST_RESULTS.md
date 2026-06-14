@@ -122,4 +122,65 @@ Strict validation-selected result without U-Net features:
 - MAE: `0.165`
 - RMSE: `0.217`
 - R2: `0.238`
-- Output: `outputs/r
+- Output: `outputs/regression/group_refit_enriched_no_unet`
+
+Same path with `t052` U-Net features:
+
+- Model: `val_top3_invval_weight`
+- Features: `3416`
+- MAE: `0.165`
+- RMSE: `0.217`
+- R2: `0.234`
+- Output: `outputs/regression/group_refit_enriched_unet_t052`
+
+Interpretation: group-level regression improved over the single-image demo and
+the older group aggregate baseline, but U-Net features did not improve the
+continuous regression result in this run. The U-Net contribution is still better
+reported through the nitrogen-level classification branch.
+
+## NUtE Level Classification (Regression-to-Tertile)
+
+Based on V10/PL1 enhanced `extra_trees` 5-fold predictions, using fold-local
+train-set NUtE tertile cut-points to map continuous predictions to low/medium/high
+levels. No data leakage.
+
+| Metric | Value |
+| --- | ---: |
+| Accuracy (pooled) | 57.90% |
+| Balanced Accuracy | 58.06% |
+| Macro-F1 | 0.5663 |
+| Within-1 Accuracy | 93.71% |
+| Quadratic Weighted Kappa | 0.5721 |
+| Adjacent errors / all errors | 85.06% |
+
+Per-class recall: Low 0.5625, Medium 0.3518, High 0.8274.
+
+Key takeaway: The middle class is ambiguous (recall 0.352), but within-1 accuracy
+is 93.7% and QWK 0.572 is higher than leaf-nitrogen regression-to-cut (QWK 0.36-0.38).
+The practical value is low-vs-high screening: the model distinguishes NUtE extremes
+fairly well from standardized leaf RGB images.
+
+Output: `outputs/target_probe/nute_level_classification/NUTE_LEVEL_CLASSIFICATION.md`
+Reproduce: `python -B analyze_nute_level_from_predictions.py`
+
+## NUtE Feature Explainability
+
+Current lightweight interpretation uses V10/PL1 enhanced-feature fold importances.
+
+| Feature Group | Feature Count | Mean Rank | Takeaway |
+| --- | ---: | ---: | --- |
+| color | 434 | 310.3 | strongest group |
+| shape | 10 | 361.2 | secondary, limited by small feature count |
+| texture | 221 | 418.4 | weaker than color overall |
+| spatial | 36 | 424.9 | weaker than color overall |
+
+Top-20 consistency check: 16 features appear in the top-20 of at least 3 folds,
+and all 16 are color-derived. The most stable feature is
+`f_index_g_ratio_skew` (top-20 in all 5 folds, mean rank 4.4).
+
+Use this as model interpretation only: it suggests the current NUtE model mostly
+uses leaf color / vegetation-index signals, not that color alone causally
+determines NUtE.
+
+Output: `outputs/target_probe/nute_level_classification/FEATURE_EXPLAINABILITY.md`
+Reproduce: `python -B analyze_nute_feature_importance.py`

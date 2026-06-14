@@ -6,11 +6,19 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-BASE = Path("/sessions/upbeat-beautiful-archimedes/mnt/111课程实验")
+BASE = Path(__file__).resolve().parents[1]
 PRED_DIR = BASE / "outputs/target_probe/nute_v10_pl1_enhanced_global_selection/view_v10__plant_1__feature_all"
 SPLIT_DIR = BASE / "outputs/splits/leaf_nitrogen_concentration_75_15_10"
 OUT_DIR = BASE / "outputs/target_probe/nute_level_classification"
 OUT_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def finite_or_none(value):
+    return None if pd.isna(value) else float(value)
+
+
+def fmt_corr(value) -> str:
+    return "not available" if pd.isna(value) else f"{float(value):.4f}"
 
 # 1. Load split info
 all_folds = pd.read_csv(SPLIT_DIR / "all_folds.csv")
@@ -98,15 +106,21 @@ support_stats = per_fold_var_df.groupby("support_group", observed=True).agg(
 ).round(4)
 print(support_stats)
 
-fold_corrs = per_fold_var_df.groupby("fold").apply(
-    lambda g: g["n_train_total"].corr(g["mae"])
+fold_corrs = pd.Series(
+    {
+        fold: group["n_train_total"].corr(group["mae"])
+        for fold, group in per_fold_var_df.groupby("fold")
+    }
 ).round(4)
 for f, c in fold_corrs.items():
     print(f"  Fold {f}: r(n_train, MAE) = {c:.4f}")
 
-# Also check n_train_v10 (V10-specific training support)
-corr_v10 = per_fold_var_df["n_train_v10"].corr(per_fold_var_df["mae"])
-print(f"\nCorrelation(n_train_V10, MAE) = {corr_v10:.4f}")
+# Also check n_train_v10 (V10-specific training support) when the column varies.
+if per_fold_var_df["n_train_v10"].nunique(dropna=True) < 2:
+    corr_v10 = np.nan
+else:
+    corr_v10 = per_fold_var_df["n_train_v10"].corr(per_fold_var_df["mae"])
+print(f"\nCorrelation(n_train_V10, MAE) = {fmt_corr(corr_v10)}")
 
 # 6. Cross-fold treatment bias stability
 bias_std = treatment_bias_by_fold.groupby("nitrogen")["bias"].std()
@@ -123,9 +137,9 @@ summary = {
     },
     "treatment_wise": treatment_table.reset_index().to_dict(orient="records"),
     "training_support_vs_error": {
-        "correlation_n_train_total_vs_mae": float(corr),
-        "correlation_n_train_v10_vs_mae": float(corr_v10),
-        "per_fold_correlations": {str(k): float(v) for k, v in fold_corrs.items()},
+        "correlation_n_train_total_vs_mae": finite_or_none(corr),
+        "correlation_n_train_v10_vs_mae": finite_or_none(corr_v10),
+        "per_fold_correlations": {str(k): finite_or_none(v) for k, v in fold_corrs.items()},
         "by_support_group": support_stats.reset_index().to_dict(orient="records"),
     },
     "treatment_bias_by_fold": treatment_bias_by_fold.reset_index().to_dict(orient="records"),
@@ -172,7 +186,7 @@ lines += [
     "## 3. Training Support vs Test Error",
     "",
     f"Correlation between total training samples (all views) per variety and test MAE: **{corr:.4f}**",
-    f"Correlation between V10 PL1 training samples per variety and test MAE: **{corr_v10:.4f}**",
+    f"Correlation between V10 PL1 training samples per variety and test MAE: **{fmt_corr(corr_v10)}**",
     "",
     "Per-fold correlations (n_train_total vs MAE):",
 ]
@@ -189,13 +203,13 @@ for _, row in support_stats.iterrows():
 
 lines += [
     "",
-    "## 4. Architecture: No Unseen Varieties in V10 PL1",
+    "## 4. Architecture: No Direct Unseen-Variety Test",
     "",
-    "Because the data split operates at the variety-group level across all views/plants, "
-    "and V10 PL1 contains all 89 varieties in both train and test roles across every fold, "
-    "there are zero 'unseen' varieties in this subset. The generalization check therefore "
-    "uses training-sample-count vs error as a proxy: if the model memorizes variety-specific "
-    "patterns, varieties with fewer training samples should show higher error.",
+    "This check is not a strict unseen-variety split for V10 PL1: across the five folds, "
+    "V10 PL1 includes the same variety universe in both train and test roles. It therefore "
+    "tests treatment stability and uses training-sample-count vs error as a proxy for "
+    "possible variety support effects. A dedicated unseen-variety experiment is still needed "
+    "before making strong claims about new-genotype generalization.",
     "",
     "## 5. Interpretation",
     "",
@@ -223,11 +237,16 @@ else:
     )
 
 if abs(corr) < 0.1:
+    v10_clause = (
+        "V10-specific support is not available from these fold prediction files"
+        if pd.isna(corr_v10)
+        else f"V10-specific: {corr_v10:.3f}"
+    )
     interpretation_parts.append(
         f"The correlation between training sample count and test MAE is {corr:.3f} "
-        f"(V10-specific: {corr_v10:.3f}), essentially zero. This is strong evidence "
-        f"that the model generalizes from phenotypic features rather than memorizing "
-        f"variety identities. "
+        f"({v10_clause}), essentially zero. This proxy does not suggest "
+        f"that varieties with fewer training samples are harder to predict, but it is not "
+        f"a substitute for a true unseen-variety split. "
     )
 elif abs(corr) < 0.3:
     interpretation_parts.append(
@@ -243,8 +262,9 @@ else:
 
 if abs(corr) < 0.1:
     interpretation_parts.append(
-        "**Verdict: Strong generalization.** "
-        "No evidence of memorizing treatments or varieties."
+        "**Verdict: Stable within the current split.** "
+        "No treatment-level instability or training-support dependence is evident; "
+        "unseen-variety generalization remains a separate follow-up test."
     )
 elif abs(corr) < 0.3:
     interpretation_parts.append(

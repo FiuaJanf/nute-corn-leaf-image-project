@@ -96,4 +96,86 @@ Previous R3/PL1 comparison (keep for reference):
 
 ```powershell
 python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
-python -B run_split_folds.
+python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/totaln_r3_pl1_5fold_fast
+```
+
+Group-level NUtE comparison:
+
+```powershell
+python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --unet-features none --output-dir outputs/target_probe/group_nute_refit_enriched_no_unet
+python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
+```
+
+## Next Work
+
+1. ~~给 V10/PL1 也提取增强特征，确认它是否能超过 R3/PL1~~ —— **已完成，V10/PL1 增强 extra_trees R² 0.452 超过 R3/PL1 R² 0.440。**
+2. ~~做 NUtE 高/中/低等级分类~~ —— **已完成。Regression-to-tertile pooled accuracy 57.90%, within-1 93.71%, QWK 0.572。详见 `outputs/target_probe/nute_level_classification/NUTE_LEVEL_CLASSIFICATION.md`。**
+3. ~~增加 NUtE 上传预测 demo 模式~~ —— **已完成。`full_demo_app.py` 同时输出叶片氮浓度和 NUtE 潜力等级，NUtE final bundle 位于 `outputs/final_models/nute_v10_pl1_extra_trees/model_bundle.joblib`。**
+4. ~~做初步泛化和特征解释检查~~ —— **已完成。处理间偏差稳定；特征解释显示颜色相关特征贡献最高。注意这不是严格未见品种验证。**
+5. 如果以后有自然田间整株图像，再把问题升级为株型、叶角、冠层结构与 NUtE 的关系。
+
+## NUtE Level Classification (Regression-to-Tertile)
+
+基于现有 V10/PL1 增强 `extra_trees` 五折预测，每折使用训练集 NUtE tertile 阈值（33.3%/66.7%）将连续预测值映射为低/中/高三等。无数据泄漏。
+
+### Pooled 5-Fold Results
+
+| Metric | Value |
+| --- | ---: |
+| Accuracy | 57.90% |
+| Balanced Accuracy | 58.06% |
+| Macro-F1 | 0.5663 |
+| Within-1 Accuracy | 93.71% |
+| Ordinal MAE (steps) | 0.4839 |
+| Quadratic Weighted Kappa | 0.5721 |
+| Adjacent errors / all errors | 85.06% |
+| Two-step errors | 39 / 261 |
+
+### Per-class Recall
+
+| Low | Medium | High |
+| ---: | ---: | ---: |
+| 0.5625 | 0.3518 | 0.8274 |
+
+### Confusion Matrix (true \\ pred)
+
+| | pred_low | pred_medium | pred_high |
+| --- | ---: | ---: | ---: |
+| true_low | 126 | 69 | 29 |
+| true_medium | 62 | 70 | 67 |
+| true_high | 10 | 24 | 163 |
+
+### Interpretation
+
+- 五折 pooled n=620 行，但来自 126 个不重复分组（5 折重复使用同一批组），CI 应使用有效 n=126。
+- “中等”类召回率最低（0.352），大部分中等样本被分配到 low 或 high。这说明三类划分下中间类边界模糊。
+- 然而 85% 错误是相邻类错误，两步错误仅 39 个（约占全部样本的 6.3%）。within-1 accuracy 93.7% 表明模型基本能区分高低两端。
+- 因此更务实的应用场景是”高 NUtE vs 低 NUtE 筛查”，而不是严格三分类。
+- QWK 0.572 高于之前叶氮浓度 regression-to-cut 的 QWK 0.36-0.38，说明 NUtE 的 ordinal 信号强于叶氮浓度连续值转等级。
+
+复现命令：
+
+```powershell
+python -B analyze_nute_level_from_predictions.py
+```
+
+输出目录：`outputs/target_probe/nute_level_classification/`
+
+## Feature Explainability
+
+当前轻量解释性分析来自 V10/PL1 增强特征五折结果：
+
+| Feature Group | Feature Count | Mean Rank | Interpretation |
+| --- | ---: | ---: | --- |
+| color | 434 | 310.3 | 当前最强，说明 NUtE 信号主要来自叶色、颜色分布和植被指数 |
+| shape | 10 | 361.2 | 有一定贡献，但维度少，解释时不要夸大 |
+| texture | 221 | 418.4 | 整体弱于颜色 |
+| spatial | 36 | 424.9 | 整体弱于颜色 |
+
+16 个特征在至少 3 个 fold 进入 top-20，全部属于颜色组；最稳定的是 `f_index_g_ratio_skew`，5 个 fold 都进入 top-20。汇报时可以说“模型主要利用叶色/颜色指数相关表型信号”，不要说成已经证明了因果机制。
+
+复现命令：
+
+```powershell
+python -B analyze_nute_feature_importance.py
+```

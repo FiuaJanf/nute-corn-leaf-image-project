@@ -84,7 +84,8 @@ target, pass `--target`, for example:
 
 ```powershell
 python run_baseline.py --target "TotalN" --view R3 --plant 1 --fast
-python run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_5fold_fast
+python extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+python run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view V10 --plant 1 --feature-set all --features-csv outputs/target_probe/nute_v10_pl1_enhanced_global_selection/_feature_cache/features__view_v10__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_v10_pl1_enhanced_global_selection
 python run_baseline.py --target "Stem nitrogen concentration" --view R3 --plant 1 --fast
 ```
 
@@ -95,7 +96,7 @@ Current research direction:
 ```text
 Scientific target = NUtE
 Question = Can standardized maize leaf RGB images predict nitrogen utilization efficiency?
-Current single-image result = R3/PL1 enhanced features + global validation-selected tree_vote, RMSE 10.379, R2 0.440
+Current single-image result = V10/PL1 enhanced features + global validation-selected extra_trees, RMSE 10.325, R2 0.452
 Strict group-level result with U-Net = RMSE 10.516, R2 0.425
 TotalN comparison = RMSE 0.617, R2 0.222
 ```
