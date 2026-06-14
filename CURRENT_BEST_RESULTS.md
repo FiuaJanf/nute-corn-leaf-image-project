@@ -42,6 +42,7 @@ Additional booster check:
 Corrected high-vs-low binary classification check:
 
 - See `BINARY_EFFICIENCY_CLASSIFICATION_611.md`.
+- See `BINARY_SPLIT_STRATEGY_COMPARISON_611.md` for the direct median-split vs drop-middle comparison.
 - `NUtE` all-sample median high/low classification reaches accuracy `0.681` on the fixed group split.
 - If the task is changed to only classify the low/high extremes, `NUtE` improves to accuracy `0.734` for low/high thirds and `0.748` for low/high quartiles; AUC reaches `0.809`.
 - A random-split diagnostic can occasionally reach `0.817` on low/high quartiles, but the 50-split mean is `0.730`. Therefore `0.8` is possible under a favorable/easier split, but not yet a stable strict result in this project.
