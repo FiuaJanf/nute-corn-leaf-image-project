@@ -39,6 +39,13 @@ Additional booster check:
 - On the corrected labels, the original `run_split_folds.py` candidate pool selected `extra_trees` and beat the previously tuned 1000-tree model by validation-selection protocol.
 - Corrected low/medium/high screening is weaker than before: best checked QWK is about `0.40` in the booster run and `0.321` in the unseen-variety stress test.
 
+Corrected high-vs-low binary classification check:
+
+- See `BINARY_EFFICIENCY_CLASSIFICATION_611.md`.
+- `NUtE` all-sample median high/low classification reaches accuracy `0.681` on the fixed group split.
+- If the task is changed to only classify the low/high extremes, `NUtE` improves to accuracy `0.734` for low/high thirds and `0.748` for low/high quartiles; AUC reaches `0.809`.
+- A random-split diagnostic can occasionally reach `0.817` on low/high quartiles, but the 50-split mean is `0.730`. Therefore `0.8` is possible under a favorable/easier split, but not yet a stable strict result in this project.
+
 See `NUTE_RESEARCH_DIRECTION.md` for the teacher-facing framing and reproduce commands.
 
 ## Recommended Reporting Tiers
