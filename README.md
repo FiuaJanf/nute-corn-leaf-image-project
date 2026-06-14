@@ -1,4 +1,4 @@
-# Corn Leaf Nitrogen AI Baseline
+﻿# Corn Leaf Nitrogen AI Baseline
 
 This project predicts corn leaf nitrogen traits from standardized black-background
 leaf images. The current application-demo target is:
@@ -37,7 +37,8 @@ python run_split_folds.py --splits-dir outputs/splits/leaf_nitrogen_concentratio
 python train_final_model.py --view R3 --plant 1 --feature-set all --model-name hybrid_vote --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-dir outputs/final_models/leaf_nitrogen_r3_pl1_hybrid_vote
 python analyze_predictions.py --fold-root outputs/five_fold_75_15_10_leaf_nitrogen_concentration/view_r3__plant_1__feature_all --output-dir outputs/analysis/leaf_nitrogen_r3_pl1_all_ensemble
 python run_group_aggregate_folds.py --feature-set all --fast --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --feature-cache-dir outputs/experiments/leaf_nitrogen_concentration/_feature_cache --output-root outputs/group_aggregate_five_fold/leaf_nitrogen_all_views_plants
-python run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
+python make_splits.py --target NUtE --output-dir outputs/splits/nute_6_11_75_15_10 --n-folds 5 --train-ratio 0.75 --val-ratio 0.15 --test-ratio 0.10 --group-col group_plot_rep_n --test-mode fixed
+python run_split_folds.py --target NUtE --splits-dir outputs/splits/nute_6_11_75_15_10 --view V10 --plant 1 --feature-set all --features-csv outputs/target_probe/nute_v10_pl1_enhanced_global_selection/_feature_cache/features__view_v10__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_611_v10_pl1_5fold_fast
 python scripts/nute_unseen_variety_check.py --include-baselines --n-repeats 10
 python optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
 python run_cnn.py --view R3 --plant 1 --model tiny_cnn --epochs 12 --batch-size 16 --image-size 128 --lr 0.0001 --image-mode raw --split-csv outputs/splits/leaf_nitrogen_concentration_75_15_10/fold_1.csv --fold-id fold_1 --output-dir outputs/cnn/leaf_nitrogen_r3_pl1_tiny_fold1_raw_img128_lr1e4
@@ -86,7 +87,7 @@ target, pass `--target`, for example:
 ```powershell
 python run_baseline.py --target "TotalN" --view R3 --plant 1 --fast
 python extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
-python run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view V10 --plant 1 --feature-set all --features-csv outputs/target_probe/nute_v10_pl1_enhanced_global_selection/_feature_cache/features__view_v10__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+python run_split_folds.py --target NUtE --splits-dir outputs/splits/nute_6_11_75_15_10 --view V10 --plant 1 --feature-set all --features-csv outputs/target_probe/nute_v10_pl1_enhanced_global_selection/_feature_cache/features__view_v10__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_611_v10_pl1_5fold_fast
 python run_baseline.py --target "Stem nitrogen concentration" --view R3 --plant 1 --fast
 ```
 
@@ -97,15 +98,17 @@ Current research direction:
 ```text
 Scientific target = NUtE
 Question = Can standardized maize leaf RGB images predict nitrogen utilization efficiency?
-Current single-image result = V10/PL1 enhanced features + tuned extra_trees_1000_mf040_leaf1, RMSE 10.251, R2 0.460
-Strict unseen-variety stress test = RMSE 10.537, R2 0.379, Pearson 0.619, zero leakage overlap
-Strict group-level result with U-Net = RMSE 10.516, R2 0.425
-TotalN comparison = RMSE 0.617, R2 0.222
+Phenotype correction = TotalN / NUtE now use 表型数据（6.11）(1).xlsx
+Current single-image NUtE result = V10/PL1 enhanced features + extra_trees, RMSE 6.565, R2 0.188
+Strict unseen-variety NUtE stress test = RMSE 6.371, R2 0.170, Pearson 0.419, zero leakage overlap
+Strict group-level NUtE result with U-Net = RMSE 6.422, R2 0.212
+Corrected TotalN comparison = RMSE 0.798, R2 0.244
 ```
 
 See:
 
 ```text
+PHENOTYPE_611_AUDIT.md
 NUTE_RESEARCH_DIRECTION.md
 CURRENT_BEST_RESULTS.md
 ```

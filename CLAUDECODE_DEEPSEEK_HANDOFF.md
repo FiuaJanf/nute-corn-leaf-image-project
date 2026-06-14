@@ -1,6 +1,41 @@
-# Claude Code + DeepSeek Project Handoff
+﻿# Claude Code + DeepSeek Project Handoff
 
 This file is the compact handoff for continuing the project with Claude Code using DeepSeek or another mostly text-first model. Read this first before exploring the repository.
+
+## Critical 6.11 Data Correction
+
+The user uploaded a corrected phenotype workbook:
+
+```text
+表型数据（6.11）(1).xlsx
+```
+
+This file corrects `TotalN` and `NUtE`. The previous NUtE headline result
+(`R² 0.460`, RMSE `10.251`) is **superseded** because it used old incorrect labels.
+
+Use these corrected results from now on:
+
+| Target | Setting | MAE | RMSE | R2 | Notes |
+| --- | --- | ---: | ---: | ---: | --- |
+| Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | still old workbook; 6.11 lacks this column |
+| TotalN | V10/PL1 corrected `hybrid_vote` | 0.634 | 0.798 | 0.244 | corrected comparison |
+| NUtE | V10/PL1 corrected `extra_trees` | 4.890 | 6.565 | 0.188 | corrected single-image main result |
+| NUtE | corrected unseen-variety, 10 repeats | 4.949 | 6.371 | 0.170 | Pearson 0.419, QWK 0.321 |
+| NUtE | corrected group + U-Net | 4.771 | 6.422 | 0.212 | small U-Net gain |
+
+Corrected split directory:
+
+```text
+outputs/splits/nute_6_11_75_15_10/
+```
+
+Corrected demo model:
+
+```text
+outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib
+```
+
+See `PHENOTYPE_611_AUDIT.md` before doing any further NUtE/TotalN work.
 
 ## Message To Paste Into Claude Code
 
@@ -95,20 +130,16 @@ PL1, PL2
 
 ## Current Results
 
-Use these as the baseline. Do not rerun them unless code changes require verification.
+Use the 6.11-corrected rows as the baseline. Older NUtE rows are historical only and must not be reported as current.
 
 | Target | Setting | MAE | RMSE | R2 | Notes |
 | --- | --- | ---: | ---: | ---: | --- |
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | Application demo target |
-| TotalN | R3/PL1 single-image five-fold | 0.475 | 0.617 | 0.222 | Comparison only |
-| NUtE | R3/PL1 single-image, per-fold validation-selected | 7.822 | 10.524 | 0.424 | Previous NUtE single-image result |
-| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | Previous V10/PL1 baseline |
-| NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | 7.670 | 10.251 | 0.460 | **Current best NUtE single-image result (2026-06-14 update)** |
-| NUtE | V10/PL1 single-image, strict unseen-variety stress test | 7.784 | 10.537 | 0.379 | 10 repeated variety-held-out splits; zero leakage overlap |
-| NUtE | V10/PL1 single-image, enhanced `tree_vote` (reference) | 7.723 | 10.396 | 0.445 | V10/PL1 tree_vote also beats old R3 best |
-| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | Previous best, now replaced |
-| NUtE | group multi-image, no U-Net | 7.768 | 10.613 | 0.414 | Group-level comparison |
-| NUtE | group multi-image, with U-Net | 7.712 | 10.516 | 0.425 | U-Net group route |
+| TotalN | V10/PL1 corrected `hybrid_vote` | 0.634 | 0.798 | 0.244 | 6.11 corrected comparison |
+| NUtE | V10/PL1 corrected `extra_trees` | 4.890 | 6.565 | 0.188 | **Current corrected single-image result** |
+| NUtE | corrected unseen-variety, 10 repeats | 4.949 | 6.371 | 0.170 | Pearson 0.419; zero leakage overlap |
+| NUtE | group multi-image, no U-Net, corrected | 4.855 | 6.485 | 0.197 | corrected group route |
+| NUtE | group multi-image, with U-Net, corrected | 4.771 | 6.422 | 0.212 | corrected U-Net group route |
 
 Current best NUtE single-image result file:
 
@@ -119,16 +150,16 @@ outputs/target_probe/nute_v10_pl1_enhanced_global_selection/view_v10__plant_1__f
 The selected model is:
 
 ```text
-extra_trees_1000_mf040_leaf1
+extra_trees
 ```
 
-Feature count: 701 enhanced features (confirmed in each fold's run_summary.json).
+Feature count: 701 enhanced features. Corrected target source is `表型数据（6.11）(1).xlsx`.
 
 Important point about U-Net:
 
 - The current best **single-image NUtE** result does **not** use U-Net.
 - U-Net is used in the **group multi-image NUtE** route through cached U-Net features.
-- U-Net is still useful to report because it improves group-level NUtE from R2 `0.414` to `0.425`, but do not claim it is the current single-image winner.
+- U-Net is still useful to report because it improves corrected group-level NUtE from R2 `0.197` to `0.212`, but do not claim it is the current single-image winner.
 
 ## V10/PL1 Enhanced Run Notes
 

@@ -1,4 +1,4 @@
-# Project History And Decision Log
+﻿# Project History And Decision Log
 
 本文档整理玉米叶片氮素项目从早期回归、三等级分类、同学 U-Net 算法接入、后续融合优化、外部算法尝试、Claude 建议反馈到最终汇报口径的完整路线。
 
@@ -667,3 +667,56 @@ scripts/nute_unseen_variety_check.py
 ```text
 outputs/target_probe/nute_unseen_variety_check/
 ```
+
+## 20. 6.11 表型数据修正与 NUtE 结果降级
+
+用户后来上传了新的修正表：
+
+```text
+表型数据（6.11）(1).xlsx
+```
+
+审计结果见：
+
+```text
+PHENOTYPE_611_AUDIT.md
+```
+
+关键发现：
+- 新旧表的 `plot_id + rep + nitrogen` 键完全重合，都是 1260 行，无重复键。
+- 6.11 表只包含 `Yield`、`TotalN`、`NUtE`，不包含叶/茎/籽粒氮浓度。
+- 旧表 `TotalN` 和 `NUtE` 的错误主要集中在 `rep = 2`。
+- 旧表中 `Grain nitrogen content` 对很多样本没有等于 `Grain nitrogen concentration * Grain biomass / 100`。
+- 新表 `NUtE = Yield / TotalN`，且 `TotalN` 与 corrected component sum 一致。
+
+因此旧 NUtE 结果：
+
+```text
+V10/PL1 tuned ExtraTrees: R2 0.460, RMSE 10.251
+```
+
+必须视为作废或历史错误标签结果，不能再作为当前主结论。
+
+6.11 corrected 重跑结果：
+
+| Target | 设置 | MAE | RMSE | R2 | 说明 |
+|---|---|---:|---:|---:|---|
+| TotalN | V10/PL1 corrected `hybrid_vote` | `0.634` | `0.798` | `0.244` | corrected 对照 |
+| NUtE | V10/PL1 corrected `extra_trees` | `4.890` | `6.565` | `0.188` | corrected 单图主结果 |
+| NUtE | corrected unseen-variety 10 repeats | `4.949` | `6.371` | `0.170` | Pearson `0.419`，QWK `0.321` |
+| NUtE | group no U-Net corrected | `4.855` | `6.485` | `0.197` | 组级对照 |
+| NUtE | group + U-Net corrected | `4.771` | `6.422` | `0.212` | U-Net 小幅增益 |
+
+决策：
+- 后续 `NUtE` 和 `TotalN` 必须使用 6.11 corrected 数据。
+- `Leaf nitrogen concentration` 仍使用旧完整表，因为 6.11 表不包含该列。
+- `corn_nitrogen_ai/metadata.py` 已改成按目标自动选表：`NUtE`/`TotalN` 选最新 6.11 表，叶氮浓度选旧完整表。
+- demo 的 NUtE bundle 已切换到：
+
+```text
+outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib
+```
+
+新的汇报口径：
+
+> 标准化叶片图像对 corrected NUtE 仍有弱到中等信号，但不能说强预测；适合科研探索和高低潜力初筛，不适合精确定量。

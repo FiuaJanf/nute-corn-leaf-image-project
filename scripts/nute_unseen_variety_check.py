@@ -34,11 +34,12 @@ DEFAULT_FEATURES = (
     / "outputs/target_probe/nute_v10_pl1_enhanced_global_selection"
     / "_feature_cache/features__view_v10__plant_1__seed_42.csv"
 )
-DEFAULT_METADATA = PROJECT_ROOT / "outputs/splits/leaf_nitrogen_concentration_75_15_10/fold_1.csv"
-DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs/target_probe/nute_unseen_variety_check"
+DEFAULT_METADATA = PROJECT_ROOT / "outputs/splits/nute_6_11_75_15_10/fold_1.csv"
+DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs/target_probe/nute_611_unseen_variety_check"
 
 CLASS_LABELS = [0, 1, 2]
 INT_TO_LABEL = {0: "low", 1: "medium", 2: "high"}
+MAIN_MODEL_NAME = "extra_trees"
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -104,23 +105,23 @@ def load_dataset(args: argparse.Namespace) -> tuple[pd.DataFrame, list[str]]:
 
 def make_models(seed: int, include_baselines: bool) -> dict[str, object]:
     models: dict[str, object] = {
-        "extra_trees_1000_mf040_leaf1": ExtraTreesRegressor(
-            n_estimators=1000,
+        MAIN_MODEL_NAME: ExtraTreesRegressor(
+            n_estimators=120,
             random_state=42,
             n_jobs=-1,
-            max_features=0.40,
-            min_samples_leaf=1,
+            max_features="sqrt",
+            min_samples_leaf=2,
         )
     }
     if include_baselines:
         models = {
             "dummy_mean": DummyRegressor(strategy="mean"),
-            "baseline_extra_trees_120": ExtraTreesRegressor(
-                n_estimators=120,
+            "extra_trees_1000_mf040_leaf1": ExtraTreesRegressor(
+                n_estimators=1000,
                 random_state=42,
                 n_jobs=-1,
-                max_features="sqrt",
-                min_samples_leaf=2,
+                max_features=0.40,
+                min_samples_leaf=1,
             ),
             **models,
         }
@@ -297,9 +298,7 @@ def write_markdown(
     treatment_summary: pd.DataFrame,
     leakage: list[dict[str, object]],
 ) -> None:
-    main = summary[
-        summary["model"].eq("extra_trees_1000_mf040_leaf1") & summary["split"].eq("test")
-    ].iloc[0]
+    main = summary[summary["model"].eq(MAIN_MODEL_NAME) & summary["split"].eq("test")].iloc[0]
     dummy = summary[summary["model"].eq("dummy_mean") & summary["split"].eq("test")]
 
     def fmt(value: object, digits: int = 3) -> str:
@@ -323,14 +322,14 @@ def write_markdown(
         f"- Repeats: {args.n_repeats}",
         f"- Test varieties per repeat: {args.test_variety_ratio:.0%}",
         f"- Validation varieties per repeat: {args.val_variety_ratio:.0%}",
-        "- Main model: `extra_trees_1000_mf040_leaf1` with the same tuned parameters as the current single-image result",
+        f"- Main model: `{MAIN_MODEL_NAME}`, matching the corrected single-image demo model family",
         "",
         "## Main Test Result",
         "",
         "| Model | RMSE | MAE | R2 | Pearson | Spearman | Level Acc | Within-1 | QWK | Extreme Acc |",
         "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         (
-            f"| extra_trees_1000_mf040_leaf1 | {main['rmse_mean']:.3f} +/- {main['rmse_std']:.3f} "
+            f"| {MAIN_MODEL_NAME} | {main['rmse_mean']:.3f} +/- {main['rmse_std']:.3f} "
             f"| {main['mae_mean']:.3f} +/- {main['mae_std']:.3f} "
             f"| {main['r2_mean']:.3f} +/- {main['r2_std']:.3f} "
             f"| {main['pearson_mean']:.3f} | {main['spearman_mean']:.3f} "
@@ -534,9 +533,7 @@ def run(args: argparse.Namespace) -> dict[str, object]:
     leakage_df.to_csv(output_dir / "leakage_check.csv", index=False, encoding="utf-8-sig")
     treatment_summary.to_csv(output_dir / "treatment_summary.csv", index=False, encoding="utf-8-sig")
 
-    main_row = summary[
-        summary["model"].eq("extra_trees_1000_mf040_leaf1") & summary["split"].eq("test")
-    ].iloc[0].to_dict()
+    main_row = summary[summary["model"].eq(MAIN_MODEL_NAME) & summary["split"].eq("test")].iloc[0].to_dict()
     payload = {
         "target": args.target,
         "view": args.view,

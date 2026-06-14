@@ -1,4 +1,4 @@
-# Report Assets Plan
+﻿# Report Assets Plan
 
 用途：给后续课程汇报、PPT 和老师问答准备图表素材。原则是先回答科研问题，再展示 demo；不要把标准化叶片图像结果夸大成自然田间整株模型。
 
@@ -14,7 +14,7 @@
 老师的问题：图像/株型能否反映氮吸收和氮利用效率
 我们的数据：黑色背景标准化玉米叶片图像 + 表型 Excel
 我们的比较：Leaf nitrogen concentration / TotalN / NUtE
-当前结论：NUtE 的图像可预测性最好，且未见品种压力测试仍有正信号
+当前结论：6.11 修正后，NUtE 仍有弱到中等图像信号，但不能包装成强预测
 边界：不是自然田间整株模型，不替代实验室测定
 ```
 
@@ -25,35 +25,37 @@
 来源：
 - `CURRENT_BEST_RESULTS.md`
 - `NUTE_RESEARCH_DIRECTION.md`
-- `outputs/target_probe/nute_unseen_variety_check/metrics_summary.json`
+- `PHENOTYPE_611_AUDIT.md`
+- `outputs/target_probe/nute_611_unseen_variety_check/metrics_summary.json`
 
 建议列：
 
 | Target | 数据/设置 | MAE | RMSE | R2 | 汇报角色 |
 |---|---|---:|---:|---:|---|
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | 应用诊断线 |
-| TotalN | R3/PL1 single-image five-fold | 0.475 | 0.617 | 0.222 | 对照线 |
-| NUtE | V10/PL1 tuned ExtraTrees | 7.670 | 10.251 | 0.460 | 科研主线 |
-| NUtE | V10/PL1 unseen-variety stress test | 7.784 | 10.537 | 0.379 | 泛化压力测试 |
+| TotalN | V10/PL1 6.11 corrected `hybrid_vote` | 0.634 | 0.798 | 0.244 | 对照线 |
+| NUtE | V10/PL1 6.11 corrected `extra_trees` | 4.890 | 6.565 | 0.188 | 科研主线 |
+| NUtE | V10/PL1 6.11 corrected unseen-variety | 4.949 | 6.371 | 0.170 | 泛化压力测试 |
+| NUtE | group + U-Net 6.11 corrected | 4.771 | 6.422 | 0.212 | 多图路线 |
 
 ## 3. 算法优化路径图
 
-图名：NUtE 单图模型优化路径
+图名：数据修正前后 NUtE 结果变化
 
 建议做成横向箭头或柱状图：
 
 ```text
-V10/PL1 ordinary 106 features
-R2 0.411
-        ↓
-V10/PL1 enhanced 701 features + ExtraTrees
-R2 0.452
-        ↓
-V10/PL1 tuned ExtraTrees
-R2 0.460
+旧标签 V10/PL1 tuned ExtraTrees
+R2 0.460  （作废/仅作错误标签示例）
+        ↓  6.11 修正 TotalN / NUtE
+corrected V10/PL1 extra_trees
+R2 0.188
+        ↓  多图 + U-Net
+corrected group + U-Net
+R2 0.212
 ```
 
-讲法：这是小幅稳定优化，不是质变；真正的价值是确认 NUtE 比 TotalN 和叶氮浓度更适合做科研主线。
+讲法：这页要主动体现科研诚实性：发现标签问题后没有继续沿用高分，而是重跑并降低结论强度。
 
 ## 4. 泛化检查图表
 
@@ -61,10 +63,10 @@ R2 0.460
 
 | 评估口径 | R2 | RMSE | Pearson | 说明 |
 |---|---:|---:|---:|---|
-| 固定 group split | 0.460 | 10.251 | 待补图表时可省略 | 当前主结果 |
-| 未见品种 10 次重复 | 0.379 | 10.537 | 0.619 | 测试品种不进训练，泄漏重叠 0 |
+| 固定 group split | 0.188 | 6.565 | 可省略 | corrected 当前主结果 |
+| 未见品种 10 次重复 | 0.170 | 6.371 | 0.419 | 测试品种不进训练，泄漏重叠 0 |
 
-讲法：性能下降是正常且诚实的，说明新材料泛化更难；但仍显著好于 dummy，支持存在可迁移图像信号。
+讲法：未见品种没有崩成 0，说明仍有可迁移信号；但强度有限，只能说弱到中等。
 
 ## 5. NUtE 等级筛查页
 
@@ -73,12 +75,11 @@ R2 0.460
 - `CURRENT_BEST_RESULTS.md`
 
 建议展示：
-- accuracy 57.9%
-- within-1 accuracy 93.7%
-- QWK 0.572
-- booster screening route QWK 可到 0.605，但不替代连续回归主模型
+- corrected booster run: best checked QWK about 0.40
+- corrected unseen-variety run: QWK about 0.321
+- within-1 仍较高，但低/中/高三分类不能说可靠
 
-讲法：不要说模型能精确分三档；更稳的表述是“高/低 NUtE 潜力筛查较有价值，中间档存在边界模糊”。
+讲法：不要说模型能精确分三档；更稳的表述是“高/低 NUtE 潜力初筛有探索价值，中间档存在边界模糊”。
 
 ## 6. 特征解释页
 
@@ -140,4 +141,3 @@ R2 0.460
 ```text
 TEACHER_QA_AND_STORYLINE.md
 ```
-

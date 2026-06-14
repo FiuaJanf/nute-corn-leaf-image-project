@@ -26,18 +26,30 @@ def _compact_name(value: object) -> str:
     return re.sub(r"[^a-z0-9]+", "", str(value).lower())
 
 
-def _score_phenotype_file(path: Path) -> int:
+def _column_compact_map(columns: Iterable[object]) -> dict[str, object]:
+    return {_compact_name(col): col for col in columns}
+
+
+def _score_phenotype_file(path: Path, target: str | None = None) -> int:
     try:
         columns = pd.read_excel(path, nrows=0).columns
     except Exception:
         return -1
 
-    compact_cols = {_compact_name(col) for col in columns}
+    compact_map = _column_compact_map(columns)
+    compact_cols = set(compact_map)
     required = {"plotid", "rep", "nitrogen"}
     if not required.issubset(compact_cols):
         return -1
 
+    if target:
+        target_compact = _compact_name(target)
+        if target_compact not in compact_cols:
+            return -1
+
     score = 10 + len(columns)
+    if target:
+        score += 1000
     if "leafnitrogenconcentration" in compact_cols:
         score += 100
     if "stemnitrogenconcentration" in compact_cols:
@@ -49,7 +61,7 @@ def _score_phenotype_file(path: Path) -> int:
     return score
 
 
-def find_phenotype_file(image_root: str | Path = "image") -> Path:
+def find_phenotype_file(image_root: str | Path = "image", target: str | None = None) -> Path:
     """Find the most complete phenotype xlsx file."""
     image_root = Path(image_root)
     search_dirs = [Path.cwd(), image_root]
@@ -57,10 +69,14 @@ def find_phenotype_file(image_root: str | Path = "image") -> Path:
     for folder in search_dirs:
         if folder.exists():
             files.extend(path for path in folder.glob("*.xlsx") if not path.name.startswith("~$"))
-    ranked = sorted(
-        ((path, _score_phenotype_file(path)) for path in set(files)),
-        key=lambda item: (-item[1], str(item[0])),
-    )
+    candidates = [(path, _score_phenotype_file(path, target)) for path in set(files)]
+    if target:
+        ranked = sorted(
+            candidates,
+            key=lambda item: (-item[0].stat().st_mtime, -item[1], str(item[0])),
+        )
+    else:
+        ranked = sorted(candidates, key=lambda item: (-item[1], str(item[0])))
     ranked = [(path, score) for path, score in ranked if score >= 0]
     if not ranked:
         raise FileNotFoundError(
@@ -208,6 +224,8 @@ def build_metadata(
 ) -> tuple[pd.DataFrame, str]:
     """Merge parsed image metadata with plot-level phenotype labels."""
     images = scan_images(image_root)
+    if phenotype_file is None and target:
+        phenotype_file = find_phenotype_file(image_root, target)
     labels = read_phenotype_table(phenotype_file, image_root)
     target_col = guess_target_column(labels, target)
 

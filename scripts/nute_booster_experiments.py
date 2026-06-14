@@ -66,8 +66,8 @@ DEFAULT_FEATURES = (
     / "outputs/target_probe/nute_v10_pl1_enhanced_global_selection"
     / "_feature_cache/features__view_v10__plant_1__seed_42.csv"
 )
-DEFAULT_SPLITS_DIR = PROJECT_ROOT / "outputs/splits/leaf_nitrogen_concentration_75_15_10"
-DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs/target_probe/nute_booster_experiments_v10_pl1"
+DEFAULT_SPLITS_DIR = PROJECT_ROOT / "outputs/splits/nute_6_11_75_15_10"
+DEFAULT_OUTPUT_DIR = PROJECT_ROOT / "outputs/target_probe/nute_611_booster_experiments_v10_pl1"
 
 CLASS_LABELS = [0, 1, 2]
 INT_TO_LABEL = {0: "low", 1: "medium", 2: "high"}

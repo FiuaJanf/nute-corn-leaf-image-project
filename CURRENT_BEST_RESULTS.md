@@ -1,4 +1,4 @@
-# Current Best Nitrogen Level Results
+﻿# Current Best Nitrogen Level Results
 
 Most historical results use the fixed 5-fold group split for `Leaf nitrogen concentration`.
 The old formal report baseline is `0.5619047619` accuracy.
@@ -9,36 +9,35 @@ The recommended scientific reporting line is now:
 
 > Can standardized maize leaf RGB images predict nitrogen utilization efficiency (`NUtE`)?
 
-Current model-selection and stress-test results support this shift:
+Important data correction:
+
+`表型数据（6.11）(1).xlsx` corrected `TotalN` and `NUtE`. The previous NUtE headline result
+(`R² 0.460`) used the old labels and is now superseded. See `PHENOTYPE_611_AUDIT.md`.
+
+Current 6.11-corrected model-selection and stress-test results:
 
 | Target | Setting | MAE | RMSE | R2 | Role |
 | --- | --- | ---: | ---: | ---: | --- |
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | `0.168` | `0.221` | `0.207` | field diagnosis / application line |
-| TotalN | R3/PL1 single-image five-fold | `0.475` | `0.617` | `0.222` | comparison line |
-| NUtE | R3/PL1 single-image, per-fold validation-selected | `7.822` | `10.524` | `0.424` | previous single-image result |
-| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | `7.710` | `10.379` | `0.440` | previous single-image main result |
-| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | `7.624` | `10.325` | `0.452` | previous V10/PL1 baseline |
-| NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` | **current single-image research result** |
-| NUtE | V10/PL1 single-image, strict unseen-variety stress test | `7.784` | `10.537` | `0.379` | generalization check, 10 repeated variety-held-out splits |
-| NUtE | V10/PL1 single-image, enhanced `tree_vote` | `7.723` | `10.396` | `0.445` | V10/PL1 tree_vote also beats old R3 best |
-| NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` | group comparison |
-| NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` | U-Net group comparison |
+| TotalN | V10/PL1 single-image, 6.11 corrected, global validation-selected `hybrid_vote` | `0.634` | `0.798` | `0.244` | corrected comparison line |
+| NUtE | V10/PL1 single-image, 6.11 corrected, global validation-selected `extra_trees` | `4.890` | `6.565` | `0.188` | **current corrected single-image research result** |
+| NUtE | V10/PL1 single-image, 6.11 corrected unseen-variety stress test | `4.949` | `6.371` | `0.170` | 10 repeated variety-held-out splits; Pearson `0.419` |
+| NUtE | group multi-image, no U-Net, 6.11 corrected | `4.855` | `6.485` | `0.197` | corrected group comparison |
+| NUtE | group multi-image, with U-Net, 6.11 corrected | `4.771` | `6.422` | `0.212` | corrected U-Net group comparison |
 
 Interpretation:
 
-- `NUtE` is more predictable than `TotalN` and leaf nitrogen concentration in the current standardized leaf-image data.
-- The single-image NUtE main result was improved from R3/PL1 to V10/PL1 and then lightly tuned: enhanced V10/PL1 features with tuned `extra_trees_1000_mf040_leaf1` reach **R² 0.460**, up from the V10/PL1 baseline R² 0.452 and R3/PL1 `tree_vote` R² 0.440.
-- V10/PL1 `tree_vote` alone (R² 0.445) already beats the old R3/PL1 best, confirming that V10/PL1 is the stronger view/plant combination for NUtE.
-- The improvement path is now: V10/PL1 ordinary 106 features R² 0.411 → enhanced 701 features R² 0.452 → tuned ExtraTrees R² 0.460. The final gain is small, so report it as refinement, not a breakthrough.
-- A stricter unseen-variety check was added after the main model was selected: 200 varieties, 10 repeated splits, about 20% varieties held out each time, and zero variety/group leakage. The mean test result is R² `0.379`, RMSE `10.537`, Pearson `0.619`, Spearman `0.615`, QWK `0.590`. This is lower than the fixed group split, but still far above the dummy baseline, so it supports transferable image signal while showing new-variety prediction is harder.
-- U-Net features have a modest positive effect on the NUtE group-level route (R² 0.414 → 0.425), but the current single-image winner does not use U-Net.
+- After correcting `TotalN`/`NUtE`, the NUtE signal is weaker than previously reported but still positive.
+- The current fair single-image NUtE number is **R² 0.188, RMSE 6.565** with V10/PL1 enhanced features and validation-selected `extra_trees`.
+- A stricter unseen-variety check gives R² `0.170`, RMSE `6.371`, Pearson `0.419`, Spearman `0.427`, QWK `0.321`, and zero variety/group leakage. This supports weak-to-moderate transferable signal, not strong exact prediction.
+- U-Net features still have a modest positive effect on the corrected NUtE group-level route (R² `0.197` → `0.212`), but the current single-image demo model does not use U-Net.
 - Use `best_by_validation` as the fair report number. `best_observed_test` is exploratory only.
 
 Additional booster check:
 
 - Tested LightGBM, XGBoost, CatBoost, HistGradientBoosting, ExtraTrees grids, and train-fold SelectKBest + ExtraTrees in `scripts/nute_booster_experiments.py`.
-- Continuous NUtE regression was still best with tuned ExtraTrees, not XGBoost/LightGBM/CatBoost.
-- For low/medium/high screening, `select100_extra_trees_700_mf040_leaf1` improved QWK to `0.605`, but its continuous R² did not beat the tuned ExtraTrees main model. Treat it as a screening-route idea, not the main regression result.
+- On the corrected labels, the original `run_split_folds.py` candidate pool selected `extra_trees` and beat the previously tuned 1000-tree model by validation-selection protocol.
+- Corrected low/medium/high screening is weaker than before: best checked QWK is about `0.40` in the booster run and `0.321` in the unseen-variety stress test.
 
 See `NUTE_RESEARCH_DIRECTION.md` for the teacher-facing framing and reproduce commands.
 

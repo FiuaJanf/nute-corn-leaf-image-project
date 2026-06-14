@@ -52,12 +52,12 @@ DEFAULT_PORT = 8770
 UPLOAD_LIMIT = 12
 
 NUTE_DEFAULT_MODEL = (
-    "outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib"
+    "outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib"
 )
 
-# NUtE tertile thresholds (pooled from 5-fold train-set analysis)
-NUTE_LOW_CUT = 35.2
-NUTE_HIGH_CUT = 45.8
+# NUtE tertile thresholds from the corrected 6.11 phenotype split train sets.
+NUTE_LOW_CUT = 34.55
+NUTE_HIGH_CUT = 40.26
 
 SCOPE_OPTIONS = {
     "single_plant": {
@@ -99,11 +99,12 @@ CSV_PATHS = {
     "calibrated_analysis": Path("outputs/optimization/calibration_candidate_analysis/analysis_summary.json"),
     "group_regression": Path("outputs/regression/group_refit_enriched_no_unet/run_summary.json"),
     "nute_single_aggregate": Path(
-        "outputs/target_probe/nute_r3_pl1_5fold_fast/"
-        "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
+        "outputs/target_probe/nute_611_v10_pl1_5fold_fast/"
+        "view_v10__plant_1__feature_all/five_fold_aggregate.csv"
     ),
     "nute_single_global": Path(
-        "outputs/target_probe/nute_booster_experiments_v10_pl1_selectk/"
+        "outputs/target_probe/nute_611_v10_pl1_5fold_fast/"
+        "view_v10__plant_1__feature_all/"
         "global_validation_selection.json"
     ),
     "nute_single_global_r3": Path(
@@ -111,15 +112,19 @@ CSV_PATHS = {
         "view_r3__plant_1__feature_all/global_validation_selection.json"
     ),
     "nute_unseen_variety": Path(
-        "outputs/target_probe/nute_unseen_variety_check/metrics_summary.json"
+        "outputs/target_probe/nute_611_unseen_variety_check/metrics_summary.json"
     ),
     "nute_view_scan": Path("outputs/target_probe/nute_view_scan_regular_features/view_scan_summary.csv"),
     "totaln_single_aggregate": Path(
-        "outputs/target_probe/totaln_r3_pl1_5fold_fast/"
-        "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
+        "outputs/target_probe/totaln_611_v10_pl1_5fold_fast/"
+        "view_v10__plant_1__feature_all/five_fold_aggregate.csv"
     ),
-    "group_nute_no_unet": Path("outputs/target_probe/group_nute_refit_enriched_no_unet/run_summary.json"),
-    "group_nute_unet": Path("outputs/target_probe/group_nute_refit_enriched_unet_t052/run_summary.json"),
+    "totaln_single_global": Path(
+        "outputs/target_probe/totaln_611_v10_pl1_5fold_fast/"
+        "view_v10__plant_1__feature_all/global_validation_selection.json"
+    ),
+    "group_nute_no_unet": Path("outputs/target_probe/group_nute_611_refit_enriched_no_unet/run_summary.json"),
+    "group_nute_unet": Path("outputs/target_probe/group_nute_611_refit_enriched_unet_t052/run_summary.json"),
     "view_summary": Path("outputs/experiments/leaf_nitrogen_concentration/summary.csv"),
     "ablation_summary": Path("outputs/experiments_ablation/leaf_nitrogen_concentration/summary.csv"),
     "variety_summary": Path("outputs/experiments_variety_split/leaf_nitrogen_concentration/summary.csv"),
@@ -904,10 +909,10 @@ def best_nute_metrics() -> dict[str, object]:
     return global_selection_metrics(
         CSV_PATHS["nute_single_global"],
         {
-            "model": "extra_trees_1000_mf040_leaf1",
-            "mae": 7.670,
-            "rmse": 10.251,
-            "r2": 0.460,
+            "model": "extra_trees",
+            "mae": 4.890,
+            "rmse": 6.565,
+            "r2": 0.188,
             "selection_rule": "single_model_by_mean_validation_rmse_across_folds",
             "view": "V10",
             "plant": "1",
@@ -921,15 +926,15 @@ def nute_unseen_variety_metrics() -> dict[str, object] | None:
         return None
     row = data["main_model_test_summary"]
     return {
-        "model": str(row.get("model", "extra_trees_1000_mf040_leaf1")),
-        "mae": float(row.get("mae_mean", 7.784)),
-        "rmse": float(row.get("rmse_mean", 10.537)),
-        "r2": float(row.get("r2_mean", 0.379)),
-        "pearson": float(row.get("pearson_mean", 0.619)),
-        "spearman": float(row.get("spearman_mean", 0.615)),
-        "qwk": float(row.get("qwk_mean", 0.590)),
-        "level_accuracy": float(row.get("level_accuracy_mean", 0.594)),
-        "within_1_accuracy": float(row.get("within_1_accuracy_mean", 0.943)),
+        "model": str(row.get("model", "extra_trees")),
+        "mae": float(row.get("mae_mean", 4.949)),
+        "rmse": float(row.get("rmse_mean", 6.371)),
+        "r2": float(row.get("r2_mean", 0.170)),
+        "pearson": float(row.get("pearson_mean", 0.419)),
+        "spearman": float(row.get("spearman_mean", 0.427)),
+        "qwk": float(row.get("qwk_mean", 0.321)),
+        "level_accuracy": float(row.get("level_accuracy_mean", 0.429)),
+        "within_1_accuracy": float(row.get("within_1_accuracy_mean", 0.942)),
         "repeats": int(data.get("n_repeats", row.get("repeats", 10))),
         "varieties": int(data.get("varieties", 200)),
         "max_leakage_overlap": int(data.get("max_leakage_overlap", 0)),
@@ -940,26 +945,26 @@ def research_target_table() -> pd.DataFrame:
     leaf = hybrid_metrics()
     nute_single = best_nute_metrics()
     nute_unseen = nute_unseen_variety_metrics() or {
-        "model": "extra_trees_1000_mf040_leaf1",
-        "mae": 7.784,
-        "rmse": 10.537,
-        "r2": 0.379,
+        "model": "extra_trees",
+        "mae": 4.949,
+        "rmse": 6.371,
+        "r2": 0.170,
     }
-    totaln_single = aggregate_mean_metrics(
-        CSV_PATHS["totaln_single_aggregate"],
-        {"mae": 0.475, "rmse": 0.617, "r2": 0.222},
+    totaln_single = global_selection_metrics(
+        CSV_PATHS["totaln_single_global"],
+        {"model": "hybrid_vote", "mae": 0.634, "rmse": 0.798, "r2": 0.244},
     )
     nute_group_no = group_regression_metrics(CSV_PATHS["group_nute_no_unet"]) or {
         "model": "val_top3_invval_weight",
-        "mae": 7.768,
-        "rmse": 10.613,
-        "r2": 0.414,
+        "mae": 4.855,
+        "rmse": 6.485,
+        "r2": 0.197,
     }
     nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"]) or {
         "model": "val_top3_invval_weight",
-        "mae": 7.712,
-        "rmse": 10.516,
-        "r2": 0.425,
+        "mae": 4.771,
+        "rmse": 6.422,
+        "r2": 0.212,
     }
     return pd.DataFrame(
         [
@@ -973,15 +978,15 @@ def research_target_table() -> pd.DataFrame:
             },
             {
                 "target": "TotalN",
-                "scope": "R3/PL1 单图五折",
-                "model": "validation-selected",
+                "scope": "V10/PL1 单图，6.11 corrected",
+                "model": str(totaln_single["model"]),
                 "mae": totaln_single["mae"],
                 "rmse": totaln_single["rmse"],
                 "r2": totaln_single["r2"],
             },
             {
                 "target": "NUtE",
-                "scope": "V10/PL1 单图，五折全局验证选择",
+                "scope": "V10/PL1 单图，6.11 corrected",
                 "model": str(nute_single["model"]),
                 "mae": float(nute_single["mae"]),
                 "rmse": float(nute_single["rmse"]),
@@ -1214,16 +1219,16 @@ def overview_page() -> bytes:
     }
     {
       f'''<div class="notice">
-        NUtE 单图优化后，采用 V10/PL1 增强 701 维特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
+        NUtE 单图已按 6.11 修正标签重跑，采用 V10/PL1 增强 701 维特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
         RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
-        这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题。
+        这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题，但当前只能说弱到中等信号。
       </div>''' if nute_metrics else ""
     }
     {
       f'''<div class="notice">
         严格未见品种检查中，测试品种完全不进入训练集，{nute_unseen["repeats"]} 次重复平均 RMSE {nute_unseen["rmse"]:.3f}、
         R² {nute_unseen["r2"]:.3f}、Pearson {nute_unseen["pearson"]:.3f}，泄漏重叠数 {nute_unseen["max_leakage_overlap"]}。
-        这说明新材料泛化更难，但仍存在可迁移的图像表型信号。
+        这说明新材料泛化更难，当前是弱到中等的可迁移图像表型信号。
       </div>''' if nute_unseen else ""
     }
     {
@@ -1414,7 +1419,7 @@ def result_page(
     f'''<section class="panel">
   <h2 class="section-title">NUtE 潜力预测（科研原型）</h2>
   <div class="notice">
-    NUtE 值按训练集三分位阈值映射为低/中/高潜力等级。连续值 RMSE 约 10.3，不宜做精确排名；
+    NUtE 值按 6.11 corrected 训练集三分位阈值映射为低/中/高潜力等级。连续值 RMSE 约 6.6，不宜做精确排名；
     建议用于材料氮高效 vs 氮低效的两端初筛。当前基于标准化黑色背景叶片图像，结论不适用于田间整株冠层。
   </div>
   <div class="summary-grid">
@@ -1526,7 +1531,7 @@ def experiments_page() -> bytes:
   </div>
   {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=7)}
   <div class="muted">
-    表中 NUtE 单图主结果采用 V10/PL1 增强 701 维特征和跨五折统一验证集选择的 extra_trees；
+    表中 NUtE 单图主结果采用 6.11 corrected 标签、V10/PL1 增强 701 维特征和跨五折统一验证集选择的 extra_trees；
     未见品种留出是更严格的泛化压力测试，不能直接和固定五折主结果混为同一口径；
     组级结果采用严格 validation-selected 数字。
     best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
@@ -1550,7 +1555,7 @@ def experiments_page() -> bytes:
   {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
   <div class="muted">
     这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；
-    增强 701 维特征后，V10/PL1 tuned ExtraTrees 达到 R² 0.460，超过旧 R3/PL1 tree_vote 的 R² 0.440。
+    该视角筛查来自旧标签下的历史结果；6.11 修正后，V10/PL1 corrected 单图主结果为 R² 0.188。
   </div>
 </section>
 {
@@ -1633,9 +1638,9 @@ def methods_page() -> bytes:
 <section class="panel">
   <h2 class="section-title">老师可能追问的问题</h2>
   <div class="reason-grid">
-    <div class="reason-card"><b>现在回答的科学问题是什么</b><div class="muted">叶片图像是否更能反映 NUtE、TotalN，还是叶片氮浓度。当前结果支持把 NUtE 作为主线。</div></div>
+    <div class="reason-card"><b>现在回答的科学问题是什么</b><div class="muted">叶片图像是否能反映 NUtE、TotalN，还是叶片氮浓度。6.11 修正后，NUtE 信号变弱，但仍是更贴近老师问题的科研线。</div></div>
     <div class="reason-card"><b>为什么不是只做 TotalN</b><div class="muted">TotalN 受整株生物量影响明显，单张标准化叶片图像很难完整代表整株吸氮量，因此更适合作为对照。</div></div>
-    <div class="reason-card"><b>U-Net 还有没有用</b><div class="muted">当前 NUtE 单图主结果不是 U-Net；但在 NUtE 组级多图路径上，U-Net 特征让 R² 从 0.414 提高到 0.425。</div></div>
+    <div class="reason-card"><b>U-Net 还有没有用</b><div class="muted">当前 NUtE 单图主结果不是 U-Net；但在 6.11 corrected NUtE 组级多图路径上，U-Net 特征让 R² 从 0.197 提高到 0.212。</div></div>
     <div class="reason-card"><b>哪些结论不能过度包装</b><div class="muted">当前图片是黑色背景叶片图，不是田间整株冠层图；汇报时应说“标准化叶片图像表型”，不要夸成完整田间株型识别。</div></div>
   </div>
 </section>

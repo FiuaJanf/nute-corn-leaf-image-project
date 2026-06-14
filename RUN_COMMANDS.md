@@ -1,4 +1,4 @@
-# Useful Commands
+﻿# Useful Commands
 
 ## Check Dataset
 
@@ -155,7 +155,72 @@ The recommended scientific question is now whether standardized maize leaf RGB
 images can predict nitrogen utilization efficiency (`NUtE`). Keep leaf nitrogen
 concentration as the application demo target and use `TotalN` as a comparison.
 
-Single-image target comparison:
+Important correction: `TotalN` and `NUtE` should now use `表型数据（6.11）(1).xlsx`.
+The old NUtE R2 `0.460` result is superseded. Use the corrected commands below.
+
+Create corrected split files:
+
+```powershell
+python -B make_splits.py --target NUtE --output-dir outputs\splits\nute_6_11_75_15_10 --n-folds 5 --train-ratio 0.75 --val-ratio 0.15 --test-ratio 0.10 --group-col group_plot_rep_n --test-mode fixed
+```
+
+Corrected single-image NUtE:
+
+```powershell
+python -B run_split_folds.py --target NUtE --splits-dir outputs\splits\nute_6_11_75_15_10 --view V10 --plant 1 --feature-set all --features-csv outputs\target_probe\nute_v10_pl1_enhanced_global_selection\_feature_cache\features__view_v10__plant_1__seed_42.csv --fast --output-root outputs\target_probe\nute_611_v10_pl1_5fold_fast
+```
+
+Current corrected result:
+
+```text
+NUtE V10/PL1 corrected global-selected extra_trees: MAE 4.890, RMSE 6.565, R2 0.188
+```
+
+Corrected TotalN comparison:
+
+```powershell
+python -B run_split_folds.py --target TotalN --splits-dir outputs\splits\nute_6_11_75_15_10 --view V10 --plant 1 --feature-set all --features-csv outputs\target_probe\nute_v10_pl1_enhanced_global_selection\_feature_cache\features__view_v10__plant_1__seed_42.csv --fast --output-root outputs\target_probe\totaln_611_v10_pl1_5fold_fast
+```
+
+Current corrected TotalN result:
+
+```text
+TotalN V10/PL1 corrected global-selected hybrid_vote: MAE 0.634, RMSE 0.798, R2 0.244
+```
+
+Corrected NUtE unseen-variety check:
+
+```powershell
+python -B scripts\nute_unseen_variety_check.py --include-baselines --n-repeats 10
+```
+
+Current corrected unseen-variety result:
+
+```text
+NUtE unseen-variety corrected: MAE 4.949, RMSE 6.371, R2 0.170, Pearson 0.419, Spearman 0.427, QWK 0.321
+```
+
+Corrected group-level NUtE:
+
+```powershell
+python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --unet-features none --output-dir outputs\target_probe\group_nute_611_refit_enriched_no_unet
+python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs\target_probe\group_nute_611_refit_enriched_unet_t052
+```
+
+Current corrected group-level result:
+
+```text
+No U-Net:   MAE 4.855, RMSE 6.485, R2 0.197
+With U-Net: MAE 4.771, RMSE 6.422, R2 0.212
+```
+
+Train corrected NUtE demo bundle:
+
+```powershell
+python -B train_final_model.py --target NUtE --view V10 --plant 1 --feature-set all --model-name extra_trees --features-csv outputs\target_probe\nute_v10_pl1_enhanced_global_selection\_feature_cache\features__view_v10__plant_1__seed_42.csv --fast --output-dir outputs\final_models\nute_611_v10_pl1_extra_trees
+```
+
+Pre-6.11 historical single-image target comparison:
 
 Current best V10/PL1 NUtE single-image (run after feature extraction):
 
@@ -181,13 +246,13 @@ python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitr
 python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/totaln_r3_pl1_5fold_fast
 ```
 
-Current single-image comparison:
+Historical pre-6.11 single-image comparison, do not report as current:
 
 ```text
-NUtE V10/PL1 tuned extra_trees_1000_mf040_leaf1: MAE 7.670, RMSE 10.251, R2 0.460  ← current best
+NUtE V10/PL1 tuned extra_trees_1000_mf040_leaf1: MAE 7.670, RMSE 10.251, R2 0.460  ← superseded by 6.11 correction
 NUtE V10/PL1 enhanced global-selected extra_trees: MAE 7.624, RMSE 10.325, R2 0.452  ← previous V10 baseline
 NUtE V10/PL1 enhanced tree_vote:                MAE 7.723, RMSE 10.396, R2 0.445
-NUtE R3/PL1 enhanced global-selected tree_vote: MAE 7.710, RMSE 10.379, R2 0.440  ← previous best
+NUtE R3/PL1 enhanced global-selected tree_vote: MAE 7.710, RMSE 10.379, R2 0.440  ← superseded historical result
 NUtE R3/PL1 per-fold validation-selected:       MAE 7.822, RMSE 10.524, R2 0.424
 TotalN:                                         MAE 0.475, RMSE 0.617, R2 0.222
 Leaf nitrogen concentration calibrated demo:    MAE 0.168, RMSE 0.221, R2 0.207
@@ -222,7 +287,7 @@ outputs/target_probe/nute_unseen_variety_check/NUTE_UNSEEN_VARIETY_CHECK.md
 Booster/feature-selection check:
 
 ```text
-ExtraTrees grid: best continuous model = extra_trees_1000_mf040_leaf1, R2 0.460, RMSE 10.251.
+Pre-6.11 ExtraTrees grid: best continuous model = extra_trees_1000_mf040_leaf1, R2 0.460, RMSE 10.251. Superseded after label correction.
 LightGBM/XGBoost/CatBoost did not beat tuned ExtraTrees for continuous NUtE regression.
 select100_extra_trees_700_mf040_leaf1 improved level-screening QWK to 0.605, but continuous R2 stayed near 0.451.
 ```
@@ -237,8 +302,8 @@ Calibration was not better in this run:
 
 ```text
 Global calibrated selection: tree_vote_calibrated, RMSE 10.434, R2 0.434
-Keep the uncalibrated model path; the current NUtE single-image main result is
-V10/PL1 enhanced tuned `extra_trees_1000_mf040_leaf1` (RMSE 10.251, R2 0.460).
+Keep this only as a historical calibration check; the corrected NUtE single-image main result is
+V10/PL1 enhanced `extra_trees` (RMSE 6.565, R2 0.188).
 ```
 
 NUtE view/plant scan using ordinary 106-feature caches:
@@ -262,7 +327,7 @@ V10/PL1 ordinary features: R2 0.411, RMSE 10.708
 R3/PL1 ordinary features:  R2 0.411, RMSE 10.645
 R3/PL1 enhanced features + global tree_vote: R2 0.440, RMSE 10.379
 V10/PL1 enhanced features + global extra_trees: R2 0.452, RMSE 10.325
-V10/PL1 enhanced features + tuned ExtraTrees: R2 0.460, RMSE 10.251  ← current best
+V10/PL1 enhanced features + tuned ExtraTrees: R2 0.460, RMSE 10.251  ← superseded by 6.11 correction
 ```
 
 Group-level NUtE comparison:
@@ -272,7 +337,7 @@ python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 8
 python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
 ```
 
-Strict validation-selected NUtE result:
+Historical pre-6.11 validation-selected NUtE group result:
 
 ```text
 No U-Net:   MAE 7.768, RMSE 10.613, R2 0.414
