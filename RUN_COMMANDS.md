@@ -157,6 +157,18 @@ concentration as the application demo target and use `TotalN` as a comparison.
 
 Single-image target comparison:
 
+Current best V10/PL1 NUtE single-image (run after feature extraction):
+
+```powershell
+# First extract enhanced V10/PL1 features (only needed once):
+python -B extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+
+# Then run 5-fold:
+python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view V10 --plant 1 --feature-set all --fast --features-csv outputs/target_probe/nute_v10_pl1_enhanced_global_selection/_feature_cache/features__view_v10__plant_1__seed_42.csv --output-root outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+```
+
+Previous R3/PL1 commands (keep for comparison):
+
 ```powershell
 python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_5fold_fast
 python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
@@ -166,10 +178,12 @@ python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_ni
 Current single-image comparison:
 
 ```text
-NUtE per-fold validation-selected: MAE 7.822, RMSE 10.524, R2 0.424
-NUtE global validation-selected tree_vote: MAE 7.710, RMSE 10.379, R2 0.440
-TotalN: MAE 0.475, RMSE 0.617, R2 0.222
-Leaf nitrogen concentration calibrated demo: MAE 0.168, RMSE 0.221, R2 0.207
+NUtE V10/PL1 enhanced global-selected extra_trees: MAE 7.624, RMSE 10.325, R2 0.452  ← current best
+NUtE V10/PL1 enhanced tree_vote:                MAE 7.723, RMSE 10.396, R2 0.445
+NUtE R3/PL1 enhanced global-selected tree_vote: MAE 7.710, RMSE 10.379, R2 0.440  ← previous best
+NUtE R3/PL1 per-fold validation-selected:       MAE 7.822, RMSE 10.524, R2 0.424
+TotalN:                                         MAE 0.475, RMSE 0.617, R2 0.222
+Leaf nitrogen concentration calibrated demo:    MAE 0.168, RMSE 0.221, R2 0.207
 ```
 
 Optional NUtE calibration check:

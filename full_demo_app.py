@@ -1776,3 +1776,12 @@ def main() -> None:
     server = ThreadingHTTPServer((args.host, args.port), FullDemoHandler)
     url = f"http://{args.host}:{args.port}"
     print(f"完整项目工作台已启动：{url}", flush=True)
+    print(f"模型文件：{model_bundle}", flush=True)
+    print("使用时请不要关闭这个终端窗口。", flush=True)
+    if args.open_browser:
+        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
+    server.serve_forever()
+
+
+if __name__ == "__main__":
+    main()

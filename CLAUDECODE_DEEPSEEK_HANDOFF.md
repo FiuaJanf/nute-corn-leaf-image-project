@@ -100,27 +100,41 @@ Use these as the baseline. Do not rerun them unless code changes require verific
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | 0.168 | 0.221 | 0.207 | Current upload demo target |
 | TotalN | R3/PL1 single-image five-fold | 0.475 | 0.617 | 0.222 | Comparison only |
 | NUtE | R3/PL1 single-image, per-fold validation-selected | 7.822 | 10.524 | 0.424 | Previous NUtE single-image result |
-| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | Current best NUtE single-image result |
+| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | 7.624 | 10.325 | 0.452 | **Current best NUtE single-image result (2026-06-14 update)** |
+| NUtE | V10/PL1 single-image, enhanced `tree_vote` (reference) | 7.723 | 10.396 | 0.445 | V10/PL1 tree_vote also beats old R3 best |
+| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | 7.710 | 10.379 | 0.440 | Previous best, now replaced |
 | NUtE | group multi-image, no U-Net | 7.768 | 10.613 | 0.414 | Group-level comparison |
 | NUtE | group multi-image, with U-Net | 7.712 | 10.516 | 0.425 | U-Net group route |
 
 Current best NUtE single-image result file:
 
 ```text
-outputs/target_probe/nute_r3_pl1_enhanced_global_selection/view_r3__plant_1__feature_all/global_validation_selection.json
+outputs/target_probe/nute_v10_pl1_enhanced_global_selection/view_v10__plant_1__feature_all/global_validation_selection.json
 ```
 
 The selected model is:
 
 ```text
-tree_vote
+extra_trees
 ```
+
+Feature count: 701 enhanced features (confirmed in each fold's run_summary.json).
 
 Important point about U-Net:
 
 - The current best **single-image NUtE** result does **not** use U-Net.
 - U-Net is used in the **group multi-image NUtE** route through cached U-Net features.
 - U-Net is still useful to report because it improves group-level NUtE from R2 `0.414` to `0.425`, but do not claim it is the current single-image winner.
+
+## V10/PL1 Enhanced Run Notes
+
+The V10/PL1 enhanced feature cache must be generated before the fold run (it does not exist in the previous `_feature_cache`). Use:
+
+```powershell
+python -B extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+```
+
+This extracts 701 feature columns for 1245 V10/PL1 images (takes ~4-5 min for 1245 images). Then run the 5-fold:
 
 ## Already Tested, Do Not Waste Time Repeating
 

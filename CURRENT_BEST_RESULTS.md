@@ -16,15 +16,19 @@ Current strict validation-selected results support this shift:
 | Leaf nitrogen concentration | R3/PL1 calibrated single-image ensemble | `0.168` | `0.221` | `0.207` | field diagnosis / application line |
 | TotalN | R3/PL1 single-image five-fold | `0.475` | `0.617` | `0.222` | comparison line |
 | NUtE | R3/PL1 single-image, per-fold validation-selected | `7.822` | `10.524` | `0.424` | previous single-image result |
-| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | `7.710` | `10.379` | `0.440` | current single-image research result |
+| NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | `7.710` | `10.379` | `0.440` | previous single-image main result |
+| NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | `7.624` | `10.325` | `0.452` | **current single-image research result** |
+| NUtE | V10/PL1 single-image, enhanced `tree_vote` | `7.723` | `10.396` | `0.445` | V10/PL1 tree_vote also beats old R3 best |
 | NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` | group comparison |
 | NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` | U-Net group comparison |
 
 Interpretation:
 
 - `NUtE` is more predictable than `TotalN` and leaf nitrogen concentration in the current standardized leaf-image data.
-- The single-image NUtE algorithm was improved by selecting one deployable model family by mean validation RMSE across folds: `tree_vote` reaches `R2 0.440`, compared with `0.424` for per-fold model selection.
-- U-Net features have a modest positive effect on the NUtE group-level route (`R2 0.414 -> 0.425`), even though they did not improve the strict leaf-nitrogen continuous-regression result.
+- The single-image NUtE main result was improved from R3/PL1 to V10/PL1: enhanced V10/PL1 features with validation-selected `extra_trees` reach **R² 0.452**, up from R3/PL1 `tree_vote` R² 0.440.
+- V10/PL1 `tree_vote` alone (R² 0.445) already beats the old R3/PL1 best, confirming that V10/PL1 is the stronger view/plant combination for NUtE.
+- The improvement path (R² 0.411 ordinary → 0.452 enhanced) mirrors the R3/PL1 path (0.411 → 0.440), but V10/PL1 edges ahead with ~700 enhanced features.
+- U-Net features have a modest positive effect on the NUtE group-level route (R² 0.414 → 0.425), but the current single-image winner does not use U-Net.
 - Use `best_by_validation` as the fair report number. `best_observed_test` is exploratory only.
 
 See `NUTE_RESEARCH_DIRECTION.md` for the teacher-facing framing and reproduce commands.
