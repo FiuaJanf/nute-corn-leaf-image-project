@@ -95,6 +95,10 @@ CSV_PATHS = {
         "view_r3__plant_1__feature_all/five_fold_aggregate.csv"
     ),
     "nute_single_global": Path(
+        "outputs/target_probe/nute_v10_pl1_enhanced_global_selection/"
+        "view_v10__plant_1__feature_all/global_validation_selection.json"
+    ),
+    "nute_single_global_r3": Path(
         "outputs/target_probe/nute_r3_pl1_enhanced_global_selection/"
         "view_r3__plant_1__feature_all/global_validation_selection.json"
     ),
@@ -880,11 +884,13 @@ def best_nute_metrics() -> dict[str, object]:
     return global_selection_metrics(
         CSV_PATHS["nute_single_global"],
         {
-            "model": "tree_vote",
-            "mae": 7.710,
-            "rmse": 10.379,
-            "r2": 0.440,
+            "model": "extra_trees",
+            "mae": 7.624,
+            "rmse": 10.325,
+            "r2": 0.452,
             "selection_rule": "single_model_by_mean_validation_rmse_across_folds",
+            "view": "V10",
+            "plant": "1",
         },
     )
 
@@ -928,7 +934,7 @@ def research_target_table() -> pd.DataFrame:
             },
             {
                 "target": "NUtE",
-                "scope": "R3/PL1 单图，五折全局验证选择",
+                "scope": "V10/PL1 单图，五折全局验证选择",
                 "model": str(nute_single["model"]),
                 "mae": float(nute_single["mae"]),
                 "rmse": float(nute_single["rmse"]),
@@ -1104,7 +1110,7 @@ def overview_page() -> bytes:
     if group_metrics:
         cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
     if nute_metrics:
-        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "R3/PL1 单图 + 全局验证选择 tree_vote"))
+        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "V10/PL1 单图 + 全局验证选择 extra_trees"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
@@ -1150,9 +1156,9 @@ def overview_page() -> bytes:
     }
     {
       f'''<div class="notice">
-        NUtE 单图优化后，采用 R3/PL1 增强特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
+        NUtE 单图优化后，采用 V10/PL1 增强特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
         RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
-        这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题。
+        这条线更贴近"叶片图像是否能反映氮高效利用材料"的科研问题。
       </div>''' if nute_metrics else ""
     }
     {
@@ -1393,7 +1399,7 @@ def experiments_page() -> bytes:
   </div>
   {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=6)}
   <div class="muted">
-    表中 NUtE 单图结果采用跨五折统一验证集选择的 tree_vote；组级结果采用严格 validation-selected 数字。
+    表中 NUtE 单图结果采用跨五折统一验证集选择的 extra_trees（V10/PL1）；组级结果采用严格 validation-selected 数字。
     best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
   </div>
   {
@@ -1407,7 +1413,7 @@ def experiments_page() -> bytes:
   <h2 class="section-title">NUtE 视角/植株位点筛查</h2>
   {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
   <div class="muted">
-    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；增强 396 维特征后，R3/PL1 的单图结果进一步提升到 R² 0.440。
+    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；增强 701 维特征后，V10/PL1 的 extra_trees 达到 R² 0.452，超过 R3/PL1 增强 tree_vote 的 R² 0.440。
   </div>
 </section>
 {
@@ -1553,7 +1559,7 @@ def files_page() -> bytes:
   <div class="notice">
     我们完成了从数据匹配、无泄漏划分、特征提取、模型验证到 Web 展示的完整闭环。
     应用 demo 能做叶片氮浓度趋势筛查；科研主线则比较叶片氮浓度、TotalN 和 NUtE，
-    目前 NUtE 的可预测性最好，更适合回答老师提出的氮高效利用问题。
+    目前 NUtE 的可预测性最好（V10/PL1 extra_trees R² 0.452），更适合回答老师提出的氮高效利用问题。
   </div>
 </section>
 """
@@ -1770,12 +1776,3 @@ def main() -> None:
     server = ThreadingHTTPServer((args.host, args.port), FullDemoHandler)
     url = f"http://{args.host}:{args.port}"
     print(f"完整项目工作台已启动：{url}", flush=True)
-    print(f"模型文件：{model_bundle}", flush=True)
-    print("使用时请不要关闭这个终端窗口。", flush=True)
-    if args.open_browser:
-        threading.Timer(1.0, webbrowser.open, args=(url,)).start()
-    server.serve_forever()
-
-
-if __name__ == "__main__":
-    main()
