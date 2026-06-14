@@ -64,6 +64,8 @@
 
 解释：PL1 明显比 PL2 更稳定，V10/PL1 和 R3/PL1 在普通特征下几乎并列。增强 701 维特征后，V10/PL1 的 `extra_trees` 达到 R² `0.452`，超过 R3/PL1 增强 `tree_vote` 的 R² `0.440`，因此当前推荐 V10/PL1 增强特征 `extra_trees` 作为单图主结果。
 
+进一步将连续预测转为低/中/高等级后，pooled accuracy 57.90%、within-1 accuracy 93.71%、QWK 0.572。中级召回率偏低（0.352）说明三类边界模糊，更适合做"高 vs 低"两端筛查。详见上节 NUtE Level Classification。
+
 ## What To Say To The Teacher
 
 推荐表述：
@@ -94,19 +96,4 @@ Previous R3/PL1 comparison (keep for reference):
 
 ```powershell
 python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/nute_r3_pl1_enhanced_global_selection
-python -B run_split_folds.py --target TotalN --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 --view R3 --plant 1 --feature-set all --features-csv outputs/five_fold_75_15_10_leaf_nitrogen_concentration_enhanced_vote/_feature_cache/features__view_r3__plant_1__seed_42.csv --fast --output-root outputs/target_probe/totaln_r3_pl1_5fold_fast
-```
-
-Group-level NUtE comparison:
-
-```powershell
-python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --unet-features none --output-dir outputs/target_probe/group_nute_refit_enriched_no_unet
-python -B optimize_group_regression_refit_nitrogen.py --target NUtE --k-values 80,160,320,600 --tree-estimators 80 --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
-```
-
-## Next Work
-
-1. ~~给 V10/PL1 也提取增强特征，确认它是否能超过 R3/PL1~~ —— **已完成，V10/PL1 增强 extra_trees R² 0.452 超过 R3/PL1 R² 0.440。**
-2. 做 NUtE 高/中/低等级分类，便于 demo 用”潜力等级”展示，而不是直接给难解释的连续值。
-3. 增加 NUtE 上传预测 demo 模式（需要先保存 NUtE 模型 bundle）。
-4. 如果以后有自然田间整株图像，再把问题升级为株型、叶角、冠层结构与 NUtE 的关系。
+python -B run_split_folds.

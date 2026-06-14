@@ -374,20 +374,4 @@ git add <changed files>
 git commit -m "..."
 ```
 
-Keep outputs under `outputs/`; they are generally ignored by git. Commit code and documentation, not large generated outputs unless the repo already tracks a specific small summary file.
-
-## Text-Only / DeepSeek Notes
-
-DeepSeek may not reliably inspect screenshots or visual layout. Use text outputs:
-
-- Read HTML text from `full_demo_app.py` or use browser DOM text if available.
-- Use CSV/JSON summaries instead of screenshots for numeric claims.
-- If doing PPT or visual report later, require a render/visual QA pass before final delivery.
-
-End goal for the next phase:
-
-1. Confirm whether enhanced V10/PL1 beats R3/PL1 for NUtE.
-2. Keep or update the NUtE main result accordingly.
-3. If time allows, create a real NUtE potential demo mode using a saved NUtE model bundle.
-4. Update `NUTE_RESEARCH_DIRECTION.md`, `CURRENT_BEST_RESULTS.md`, `RUN_COMMANDS.md`, and `full_demo_app.py`.
-5. Verify and commit.
+Keep outputs under `outputs/`; they are generally ignored by git. Commit code and documentation, not large ge

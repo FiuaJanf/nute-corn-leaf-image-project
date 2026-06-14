@@ -46,20 +46,3 @@ def main() -> None:
     print(f"Metadata rows before filter: {len(metadata)}, after filter: {len(df)}")
 
     cache_dir = Path(args.output_dir) / "_feature_cache"
-    cache_dir.mkdir(parents=True, exist_ok=True)
-    features_csv = cache_dir / f"features__view_{view.lower()}__plant_{plant}__seed_{args.seed}.csv"
-    print(f"Output: {features_csv}")
-
-    if features_csv.exists():
-        existing = pd.read_csv(features_csv)
-        f_cols = sum(1 for col in existing.columns if col.startswith("f_"))
-        print(f"Cache exists: {len(existing)} rows, {f_cols} feature cols - skipping")
-    else:
-        features = extract_features_for_metadata(df, features_csv, limit=0, force=True)
-        f_cols = sum(1 for col in features.columns if col.startswith("f_"))
-        print(f"Features extracted: {len(features)} rows, {f_cols} feature cols")
-    print("Done.")
-
-
-if __name__ == "__main__":
-    main()

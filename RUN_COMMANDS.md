@@ -238,6 +238,28 @@ With U-Net: MAE 7.712, RMSE 10.516, R2 0.425
 Use `best_by_validation` for formal reporting. `best_observed_test` is only an
 exploratory signal for future optimization.
 
+## NUtE Level Classification (Regression-to-Tertile)
+
+Convert V10/PL1 `extra_trees` 5-fold continuous NUtE predictions to low/medium/high
+potential levels using fold-local train-set tertile thresholds.
+
+```powershell
+python -B analyze_nute_level_from_predictions.py
+```
+
+Outputs:
+
+```text
+outputs/target_probe/nute_level_classification/NUTE_LEVEL_CLASSIFICATION.md
+outputs/target_probe/nute_level_classification/pooled_metrics.json
+outputs/target_probe/nute_level_classification/predictions_with_levels.csv
+outputs/target_probe/nute_level_classification/fold_thresholds.json
+outputs/target_probe/nute_level_classification/fold_level_summary.csv
+```
+
+Current result: pooled accuracy 57.90%, within-1 93.71%, QWK 0.572.
+Medium-class recall is low (0.352), so the practical value is low-vs-high screening.
+
 ## Run Unseen-Variety Split
 
 ```powershell
@@ -299,73 +321,4 @@ Optimized true concentration level search:
 
 ```powershell
 python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_optimization
-python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svc_tuning --feature-sets color color_texture color_vegetation_texture all --models svc_rbf_c05 svc_rbf_c1 svc_rbf_c2 svc_rbf_c3 svc_rbf_c5 svc_rbf_c10
-python -B optimize_true_nitrogen_levels_from_regression.py --output-dir outputs/nitrogen_level_classifier/true_level_regression_cutoffs_smoke --feature-sets color color_texture all --models ridge select60_bayesian gradient_boosting tree_vote svr_rbf
-python -B ensemble_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svm_ensemble
-```
-
-Current optimized true-level result:
-
-```text
-R3 / PL1 / validation-selected top-4 SVM hard-vote ensemble:
-Accuracy 0.521, balanced accuracy 0.516, Macro-F1 0.513
-```
-
-Nitrogen treatment state, mapping `0N/LN/HN` to low/medium/high:
-
-```powershell
-python -B nitrogen_level_classifier.py train --label-mode treatment --output-dir outputs/nitrogen_level_classifier/r3_pl1_treatment
-```
-
-Run the separate level-classification demo:
-
-```powershell
-python -B nitrogen_level_demo_app.py --host 127.0.0.1 --port 8772 --open-browser
-```
-
-You can also double-click:
-
-```text
-start_level_demo.bat
-```
-
-## Start Local Chinese Demo
-
-```powershell
-python -B demo_app.py --host 127.0.0.1 --port 8765 --open-browser
-```
-
-Keep this terminal window open, then open:
-
-```text
-http://127.0.0.1:8765
-```
-
-Demo default model:
-
-```text
-outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble/model_bundle.joblib
-```
-
-You can also double-click:
-
-```text
-start_demo.bat
-```
-
-If the browser does not open automatically:
-
-1. Make sure the terminal shows `Demo running at http://127.0.0.1:8765`.
-2. Do not close that terminal window while using the demo.
-3. Manually paste `http://127.0.0.1:8765` into Chrome or Edge.
-4. If port 8765 is occupied, run another port:
-
-```powershell
-python -B demo_app.py --host 127.0.0.1 --port 8766
-```
-
-Then open:
-
-```text
-http://127.0.0.1:8766
-```
+python -B optimize_true_nitrogen_levels.py --output-dir outputs/nitrogen_level_classifier/true_level_svc_tuning --feature-sets color color_texture color_vegetation_texture all --models svc_rbf_c05 svc_rbf_c1 svc_
