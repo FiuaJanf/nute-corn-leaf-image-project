@@ -157,7 +157,7 @@ Feature count: 701 enhanced features. Corrected target source is `表型数据�
 
 Important point about U-Net:
 
-- The current best **single-image NUtE** result does **not** use U-Net.
+- The current corrected **single-image NUtE** demo result uses `outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib` and does **not** use U-Net.
 - U-Net is used in the **group multi-image NUtE** route through cached U-Net features.
 - U-Net is still useful to report because it improves corrected group-level NUtE from R2 `0.197` to `0.212`, but do not claim it is the current single-image winner.
 
@@ -169,7 +169,7 @@ The V10/PL1 enhanced feature cache must be generated before the fold run (it doe
 python -B extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
 ```
 
-This extracts 701 feature columns for 1245 V10/PL1 images (takes ~4-5 min for 1245 images). The finished V10/PL1 run is now the current main result.
+This extracts 701 feature columns for 1245 V10/PL1 images (takes ~4-5 min for 1245 images). The feature cache is reused by the corrected 6.11 runs; the formal current demo bundle is `outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib`.
 
 ## Already Tested, Do Not Waste Time Repeating
 
@@ -214,13 +214,13 @@ Interpretation:
 
 Priority 1 is complete and later tuned: V10/PL1 enhanced 701-feature `extra_trees_1000_mf040_leaf1` was the historical NUtE single-image main result, with MAE `7.670`, RMSE `10.251`, R2 `0.460`; it is now **superseded by the corrected 6.11 labels**.
 
-Priority 2 is complete: `full_demo_app.py` now loads `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib` and shows uploaded-image NUtE potential levels alongside the leaf nitrogen concentration output.
+Priority 2 is complete: `full_demo_app.py` now loads the corrected 6.11 demo bundle `outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib` and shows uploaded-image NUtE potential levels alongside the leaf nitrogen concentration output. The old bundle `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib` is **historical/superseded**.
 
-Priority 3 is complete: regression-to-tertile NUtE classification gives accuracy `57.9%`, within-1 accuracy `93.7%`, and quadratic weighted kappa `0.572`. This is useful for high/low screening, not exact ranking.
+Priority 3 is historical/pre-6.11: regression-to-tertile NUtE classification gave accuracy `57.9%`, within-1 accuracy `93.7%`, and quadratic weighted kappa `0.572`. Do not use these as current formal results. Current corrected reporting should use high/low binary screening: median_all accuracy `0.687`, extreme high/low accuracy `0.742-0.744`.
 
-Priority 4 is complete: treatment-wise stability and training-support-vs-error proxies were checked, and a true V10/PL1 unseen-variety stress test was added in `scripts/nute_unseen_variety_check.py`. The strict 10-repeat result is MAE `7.784`, RMSE `10.537`, R2 `0.379`, Pearson `0.619`, Spearman `0.615`, QWK `0.590`, with max leakage overlap `0`.
+Priority 4 has two versions: the old-label unseen-variety result MAE `7.784`, RMSE `10.537`, R2 `0.379`, Pearson `0.619`, Spearman `0.615`, QWK `0.590` is **historical/superseded**. The corrected 6.11 unseen-variety result is MAE `4.949`, RMSE `6.371`, R2 `0.170`, Pearson `0.419`, Spearman `0.427`, QWK `0.321`, with max leakage overlap `0`.
 
-Priority 5 is complete as a lightweight explanation: tree-derived feature importance suggests color features dominate the current NUtE model (color mean rank `310.3`; 16/16 features that appear in top-20 of at least 3 folds are color-derived; most stable feature `f_index_g_ratio_skew`). Treat this as model interpretation, not causal biology.
+Priority 5 is historical/pre-6.11 as a lightweight explanation: tree-derived feature importance suggested color features dominated that NUtE model (color mean rank `310.3`; 16/16 features that appear in top-20 of at least 3 folds are color-derived; most stable feature `f_index_g_ratio_skew`). Treat this as model interpretation, not causal biology, and do not present it as a current corrected result unless rerun on 6.11 labels.
 
 ## Next Best Work, Quality Priority
 
@@ -250,28 +250,29 @@ Update the final report or PPT around this story:
 Leaf nitrogen concentration = application diagnosis line
 NUtE = main scientific question
 TotalN = comparison line
-V10/PL1 enhanced tuned extra_trees_1000_mf040_leaf1 = current best single-image NUtE result
-NUtE low/medium/high = most defensible demo output
+outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib = current corrected demo model
+V10/PL1 tuned extra_trees_1000_mf040_leaf1 = historical/superseded old-label result
+NUtE high/low potential screening = most defensible reporting output
 ```
 
 Do not spend API budget trying tiny model tweaks before the narrative, plots, and caveats are clean.
 
 ## Commands You May Need
 
-Current best V10/PL1 NUtE single-image reproduction:
+Current corrected V10/PL1 NUtE single-image reproduction:
 
 ```powershell
 python -B extract_v10_features.py --view V10 --plant 1 --output-dir outputs/target_probe/nute_v10_pl1_enhanced_global_selection
 
 python -B run_split_folds.py `
   --target NUtE `
-  --splits-dir outputs/splits/leaf_nitrogen_concentration_75_15_10 `
+  --splits-dir outputs/splits/nute_6_11_75_15_10 `
   --view V10 `
   --plant 1 `
   --feature-set all `
   --fast `
   --force-features `
-  --output-root outputs/target_probe/nute_v10_pl1_enhanced_global_selection
+  --output-root outputs/target_probe/nute_611_v10_pl1_5fold_fast
 ```
 
 Historical R3/PL1 comparison remains in `outputs/target_probe/nute_r3_pl1_enhanced_global_selection`.
@@ -284,7 +285,7 @@ python -B optimize_group_regression_refit_nitrogen.py `
   --k-values 80,160,320,600 `
   --tree-estimators 80 `
   --unet-features none `
-  --output-dir outputs/target_probe/group_nute_refit_enriched_no_unet
+  --output-dir outputs/target_probe/group_nute_611_refit_enriched_no_unet
 ```
 
 Group-level NUtE with U-Net:
@@ -294,7 +295,7 @@ python -B optimize_group_regression_refit_nitrogen.py `
   --target NUtE `
   --k-values 80,160,320,600 `
   --tree-estimators 80 `
-  --output-dir outputs/target_probe/group_nute_refit_enriched_unet_t052
+  --output-dir outputs/target_probe/group_nute_611_refit_enriched_unet_t052
 ```
 
 Start full project workbench:
@@ -322,7 +323,7 @@ python -m py_compile full_demo_app.py corn_nitrogen_ai/run_split_folds.py optimi
 - View/plant scan table.
 - U-Net clarification.
 
-It now has a true uploaded-image NUtE potential mode through `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib`. Keep the wording as "research prototype / potential level" rather than exact continuous-value ranking.
+It now has a true uploaded-image NUtE potential mode through the corrected bundle `outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib`. The old `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib` path is historical/superseded. Keep the wording as "research prototype / high-low potential screening" rather than exact continuous-value ranking.
 
 ## Reporting Language
 

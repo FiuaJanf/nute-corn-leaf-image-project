@@ -236,7 +236,7 @@ python -B train_final_model.py --target NUtE --view V10 --plant 1 --feature-set 
 
 Pre-6.11 historical single-image target comparison:
 
-Current best V10/PL1 NUtE single-image (run after feature extraction):
+Historical V10/PL1 NUtE single-image run (old labels; do not use as current result):
 
 ```powershell
 # First extract enhanced V10/PL1 features (only needed once):
@@ -248,7 +248,7 @@ python -B run_split_folds.py --target NUtE --splits-dir outputs/splits/leaf_nitr
 # Tuned booster / ExtraTrees comparison:
 python -B scripts\nute_booster_experiments.py --output-dir outputs\target_probe\nute_booster_experiments_v10_pl1_selectk --models extra_trees_1000_mf040_leaf1,select100_extra_trees_700_mf040_leaf1,select200_extra_trees_700_mf040_leaf1,select350_extra_trees_700_mf040_leaf1
 
-# Train the final NUtE demo bundle:
+# Train the historical/superseded old-label NUtE demo bundle:
 python -B scripts\nute_booster_experiments.py --only-save-final-model --save-final-model-dir outputs\final_models\nute_v10_pl1_extra_trees_1000_mf040_leaf1 --final-model-name extra_trees_1000_mf040_leaf1 --models extra_trees_1000_mf040_leaf1
 ```
 
@@ -272,13 +272,13 @@ TotalN:                                         MAE 0.475, RMSE 0.617, R2 0.222
 Leaf nitrogen concentration calibrated demo:    MAE 0.168, RMSE 0.221, R2 0.207
 ```
 
-Strict unseen-variety NUtE stress test:
+Historical pre-6.11 unseen-variety NUtE stress test:
 
 ```powershell
 python -B scripts\nute_unseen_variety_check.py --include-baselines --n-repeats 10
 ```
 
-Current result:
+Historical pre-6.11 result, superseded by the corrected unseen-variety result above:
 
 ```text
 Main model: extra_trees_1000_mf040_leaf1
@@ -361,10 +361,12 @@ With U-Net: MAE 7.712, RMSE 10.516, R2 0.425
 Use `best_by_validation` for formal reporting. `best_observed_test` is only an
 exploratory signal for future optimization.
 
-## NUtE Level Classification (Regression-to-Tertile)
+## NUtE Level Classification (Regression-to-Tertile, Historical Pre-6.11)
 
-Convert V10/PL1 `extra_trees` 5-fold continuous NUtE predictions to low/medium/high
-potential levels using fold-local train-set tertile thresholds.
+This older branch converted V10/PL1 `extra_trees` 5-fold continuous NUtE predictions
+to low/medium/high potential levels using fold-local train-set tertile thresholds.
+It was useful for exploration, but it is **historical pre-6.11** and should not be
+reported as the current corrected result.
 
 ```powershell
 python -B analyze_nute_level_from_predictions.py
@@ -380,8 +382,16 @@ outputs/target_probe/nute_level_classification/fold_thresholds.json
 outputs/target_probe/nute_level_classification/fold_level_summary.csv
 ```
 
-Current result: pooled accuracy 57.90%, within-1 93.71%, QWK 0.572.
-Medium-class recall is low (0.352), so the practical value is low-vs-high screening.
+Historical pre-6.11 result: pooled accuracy 57.90%, within-1 93.71%, QWK 0.572.
+Medium-class recall was low (0.352), which is why the corrected formal reporting
+now recommends high/low binary screening instead.
+
+Current corrected high/low binary result to report:
+
+```text
+median_all: accuracy 0.687, balanced accuracy 0.691, train-val AUC gap 0.066
+extreme high/low: accuracy 0.742-0.744
+```
 
 ## Pretrained Embedding Probe For Corrected 6.11 NUtE
 
