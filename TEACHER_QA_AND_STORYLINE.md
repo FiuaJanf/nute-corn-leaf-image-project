@@ -1,5 +1,26 @@
 ﻿# Teacher QA And NUtE Storyline
 
+## 6.11 Corrected NUtE Update
+
+The latest teacher-facing storyline is now separated into:
+
+- `TEACHER_FINAL_STORYLINE_611.md`
+- `REGRESSION_SUPPORTS_BINARY_SCREENING_611.md`
+
+Key update:
+
+> Use continuous NUtE regression as evidence that image features contain directional ranking signal, then present high/low NUtE classification as the practical screening task.
+
+Current corrected headline:
+
+- NUtE continuous regression: R2 `0.188`, RMSE `6.565`, Pearson `0.439`, Spearman `0.455`.
+- Unseen-variety stress test: R2 `0.170`, Pearson `0.419`, Spearman `0.427`.
+- Regression score cut by train median: accuracy `0.677`, AUC `0.739`.
+- Overfit-controlled binary high/low: accuracy `0.687`; low/high extremes `0.742-0.744`.
+- Predicted high samples have true NUtE mean `39.627`; predicted low samples have true NUtE mean `33.873`.
+
+Do not claim exact NUtE measurement from images. The defensible claim is high/low potential screening supported by continuous ranking evidence.
+
 ## One-Sentence Positioning
 
 本项目不是单纯做一个上传图片的 demo，而是在回答一个科研问题：
