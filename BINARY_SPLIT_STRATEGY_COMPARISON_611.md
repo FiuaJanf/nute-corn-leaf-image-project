@@ -19,16 +19,27 @@ All thresholds are computed from each fold's training set only, then applied to 
 
 V10/PL1 single-image enhanced features, fixed group split:
 
+Initial validation-selected model family (`select200_svm_rbf`):
+
 | Split Strategy | Label Rule | Test Samples/Fold | Accuracy | Balanced Accuracy | Macro-F1 | AUC |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
 | Median split | all samples, train median threshold | 124.0 | 0.681 | 0.686 | 0.679 | 0.733 |
 | Drop middle 1/3 | bottom 1/3 vs top 1/3 | 79.8 | 0.734 | 0.740 | 0.732 | 0.769 |
 | Drop middle 1/2 | bottom 25% vs top 25% | 57.0 | 0.748 | 0.751 | 0.747 | 0.809 |
 
+Overfit-controlled recommended models:
+
+| Split Strategy | Recommended Model | Accuracy | AUC | Train-Val Accuracy Gap | Train-Val AUC Gap |
+| --- | --- | ---: | ---: | ---: | ---: |
+| Median split | `select80_svm_linear_c0p1` | 0.687 | 0.728 | 0.018 | 0.066 |
+| Drop middle 1/3 | `select80_svm_rbf_c0p1` | 0.742 | 0.749 | 0.004 | 0.047 |
+| Drop middle 1/2 | `select80_svm_rbf_c0p1` | 0.744 | 0.780 | 0.013 | 0.053 |
+
 Takeaway:
 
 - Dropping middle samples improves NUtE accuracy by about `+5.4` to `+6.7` percentage points.
-- The clearest high/low quartile task reaches AUC `0.809`, so the model has useful ranking signal at the extremes.
+- The first `select200_svm_rbf` run reached the highest extreme-quartile AUC (`0.809`) but had a larger train-validation AUC gap.
+- The regularized recommendation is more defensible: it keeps accuracy around `0.74` while reducing the AUC gap from about `0.14-0.17` to about `0.05-0.07`.
 - Accuracy still does not stably reach `0.8` on the fixed group split.
 
 ## Corrected TotalN Results
@@ -78,8 +89,8 @@ Use both strategies, but label them differently:
 
 | Report Role | Recommended Number | Suggested Wording |
 | --- | --- | --- |
-| Formal baseline | NUtE median split accuracy `0.681` | "When every sample is forced into high/low, accuracy is about 68%." |
-| Practical screening | NUtE low/high quartile accuracy `0.748`, AUC `0.809` | "For clearly low vs clearly high NUtE materials, accuracy rises to about 75%, with AUC above 0.80." |
+| Formal baseline | regularized NUtE median split accuracy `0.687` | "When every sample is forced into high/low, accuracy is about 69%." |
+| Practical screening | regularized NUtE low/high quartile accuracy `0.744` | "For clearly low vs clearly high NUtE materials, accuracy rises to about 74-75% with a much smaller overfitting gap." |
 | Comparison with 0.8 claim | random split max `0.817` | "A 0.8 result is possible under favorable random split and extreme-only labels, but not yet stable under the fixed group split." |
 
 Do not report simply "NUtE binary accuracy = 0.8" unless the split strategy, sample filtering, and validation method are stated.

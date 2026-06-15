@@ -81,6 +81,69 @@ def normalize_path_series(values: pd.Series) -> pd.Series:
     return values.astype(str).str.replace("\\", "/", regex=False)
 
 
+def svm_rbf_pipeline(k: int, c: float, seed: int) -> Pipeline:
+    return Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("select", SelectKBest(score_func=f_classif, k=k)),
+            ("scaler", StandardScaler()),
+            (
+                "model",
+                SVC(
+                    C=c,
+                    gamma="scale",
+                    class_weight="balanced",
+                    probability=True,
+                    random_state=seed,
+                ),
+            ),
+        ]
+    )
+
+
+def svm_linear_pipeline(k: int, c: float, seed: int) -> Pipeline:
+    return Pipeline(
+        [
+            ("imputer", SimpleImputer(strategy="median")),
+            ("select", SelectKBest(score_func=f_classif, k=k)),
+            ("scaler", StandardScaler()),
+            (
+                "model",
+                SVC(
+                    kernel="linear",
+                    C=c,
+                    class_weight="balanced",
+                    probability=True,
+                    random_state=seed,
+                ),
+            ),
+        ]
+    )
+
+
+def logistic_pipeline(k: int | None, c: float) -> Pipeline:
+    steps: list[tuple[str, object]] = [
+        ("imputer", SimpleImputer(strategy="median")),
+    ]
+    if k is not None:
+        steps.append(("select", SelectKBest(score_func=f_classif, k=k)))
+    steps.extend(
+        [
+            ("scaler", StandardScaler()),
+            (
+                "model",
+                LogisticRegression(
+                    C=c,
+                    max_iter=4000,
+                    class_weight="balanced",
+                    solver="lbfgs",
+                ),
+            ),
+        ]
+    )
+    return Pipeline(steps)
+
+
 def make_candidates(seed: int) -> dict[str, object]:
     return {
         "extra_trees_500": ExtraTreesClassifier(
@@ -89,6 +152,22 @@ def make_candidates(seed: int) -> dict[str, object]:
             n_jobs=-1,
             max_features=0.40,
             min_samples_leaf=1,
+            class_weight="balanced",
+        ),
+        "extra_trees_500_leaf3": ExtraTreesClassifier(
+            n_estimators=500,
+            random_state=seed,
+            n_jobs=-1,
+            max_features="sqrt",
+            min_samples_leaf=3,
+            class_weight="balanced",
+        ),
+        "extra_trees_500_leaf5": ExtraTreesClassifier(
+            n_estimators=500,
+            random_state=seed,
+            n_jobs=-1,
+            max_features="sqrt",
+            min_samples_leaf=5,
             class_weight="balanced",
         ),
         "extra_trees_1000": ExtraTreesClassifier(
@@ -107,6 +186,22 @@ def make_candidates(seed: int) -> dict[str, object]:
             min_samples_leaf=1,
             class_weight="balanced_subsample",
         ),
+        "random_forest_500_leaf3": RandomForestClassifier(
+            n_estimators=500,
+            random_state=seed,
+            n_jobs=-1,
+            max_features="sqrt",
+            min_samples_leaf=3,
+            class_weight="balanced_subsample",
+        ),
+        "random_forest_500_leaf5": RandomForestClassifier(
+            n_estimators=500,
+            random_state=seed,
+            n_jobs=-1,
+            max_features="sqrt",
+            min_samples_leaf=5,
+            class_weight="balanced_subsample",
+        ),
         "hist_gbdt": Pipeline(
             [
                 ("imputer", SimpleImputer(strategy="median")),
@@ -123,70 +218,40 @@ def make_candidates(seed: int) -> dict[str, object]:
                 ),
             ]
         ),
-        "logistic_l2": Pipeline(
+        "hist_gbdt_regularized": Pipeline(
             [
                 ("imputer", SimpleImputer(strategy="median")),
-                ("scaler", StandardScaler()),
                 (
                     "model",
-                    LogisticRegression(
-                        C=0.15,
-                        max_iter=4000,
-                        class_weight="balanced",
-                        solver="lbfgs",
-                    ),
-                ),
-            ]
-        ),
-        "svm_rbf": Pipeline(
-            [
-                ("imputer", SimpleImputer(strategy="median")),
-                ("scaler", StandardScaler()),
-                (
-                    "model",
-                    SVC(
-                        C=1.0,
-                        gamma="scale",
-                        class_weight="balanced",
-                        probability=True,
+                    HistGradientBoostingClassifier(
+                        max_iter=220,
+                        learning_rate=0.025,
+                        l2_regularization=0.50,
+                        max_leaf_nodes=7,
+                        min_samples_leaf=16,
                         random_state=seed,
                     ),
                 ),
             ]
         ),
-        "select200_svm_rbf": Pipeline(
-            [
-                ("imputer", SimpleImputer(strategy="median")),
-                ("select", SelectKBest(score_func=f_classif, k=200)),
-                ("scaler", StandardScaler()),
-                (
-                    "model",
-                    SVC(
-                        C=1.2,
-                        gamma="scale",
-                        class_weight="balanced",
-                        probability=True,
-                        random_state=seed,
-                    ),
-                ),
-            ]
-        ),
-        "select120_logistic_l2": Pipeline(
-            [
-                ("imputer", SimpleImputer(strategy="median")),
-                ("select", SelectKBest(score_func=f_classif, k=120)),
-                ("scaler", StandardScaler()),
-                (
-                    "model",
-                    LogisticRegression(
-                        C=0.25,
-                        max_iter=4000,
-                        class_weight="balanced",
-                        solver="lbfgs",
-                    ),
-                ),
-            ]
-        ),
+        "logistic_l2": logistic_pipeline(None, 0.15),
+        "select80_logistic_l2_c0p1": logistic_pipeline(80, 0.10),
+        "select120_logistic_l2": logistic_pipeline(120, 0.25),
+        "select160_logistic_l2_c0p2": logistic_pipeline(160, 0.20),
+        "svm_rbf": svm_rbf_pipeline(200, 1.0, seed),
+        "select50_svm_rbf_c0p1": svm_rbf_pipeline(50, 0.10, seed),
+        "select50_svm_rbf_c0p3": svm_rbf_pipeline(50, 0.30, seed),
+        "select80_svm_rbf_c0p1": svm_rbf_pipeline(80, 0.10, seed),
+        "select80_svm_rbf_c0p3": svm_rbf_pipeline(80, 0.30, seed),
+        "select80_svm_rbf_c0p6": svm_rbf_pipeline(80, 0.60, seed),
+        "select120_svm_rbf_c0p1": svm_rbf_pipeline(120, 0.10, seed),
+        "select120_svm_rbf_c0p3": svm_rbf_pipeline(120, 0.30, seed),
+        "select120_svm_rbf_c0p6": svm_rbf_pipeline(120, 0.60, seed),
+        "select160_svm_rbf_c0p3": svm_rbf_pipeline(160, 0.30, seed),
+        "select160_svm_rbf_c0p6": svm_rbf_pipeline(160, 0.60, seed),
+        "select200_svm_rbf": svm_rbf_pipeline(200, 1.20, seed),
+        "select80_svm_linear_c0p1": svm_linear_pipeline(80, 0.10, seed),
+        "select120_svm_linear_c0p1": svm_linear_pipeline(120, 0.10, seed),
     }
 
 
@@ -358,12 +423,13 @@ def summarize(metrics_df: pd.DataFrame) -> pd.DataFrame:
     records: list[dict[str, object]] = []
     group_cols = ["target", "mode", "cohort", "model"]
     for keys, sub in metrics_df.groupby(group_cols):
+        train = sub[sub["split"].eq("train")]
         val = sub[sub["split"].eq("val")]
         test = sub[sub["split"].eq("test")]
-        if val.empty or test.empty:
+        if train.empty or val.empty or test.empty:
             continue
         rec = dict(zip(group_cols, keys))
-        for prefix, frame in [("val", val), ("test", test)]:
+        for prefix, frame in [("train", train), ("val", val), ("test", test)]:
             for metric_name in [
                 "n",
                 "positive_rate",
@@ -376,6 +442,16 @@ def summarize(metrics_df: pd.DataFrame) -> pd.DataFrame:
             ]:
                 rec[f"{prefix}_{metric_name}"] = float(pd.to_numeric(frame[metric_name], errors="coerce").mean())
         rec["folds"] = int(test["fold"].nunique())
+        rec["train_val_accuracy_gap"] = float(rec["train_accuracy"] - rec["val_accuracy"])
+        rec["train_val_balanced_accuracy_gap"] = float(
+            rec["train_balanced_accuracy"] - rec["val_balanced_accuracy"]
+        )
+        rec["train_val_auc_gap"] = float(rec["train_roc_auc"] - rec["val_roc_auc"])
+        rec["overfit_penalized_score"] = float(
+            rec["val_balanced_accuracy"]
+            - 0.50 * max(0.0, rec["train_val_balanced_accuracy_gap"])
+            - 0.15 * max(0.0, rec["train_val_auc_gap"])
+        )
         records.append(rec)
     if not records:
         return pd.DataFrame()
@@ -394,7 +470,22 @@ def selected_by_validation(summary: pd.DataFrame) -> pd.DataFrame:
     return pd.DataFrame(rows).sort_values(["target", "cohort", "mode"]).reset_index(drop=True)
 
 
+def selected_by_overfit_penalty(summary: pd.DataFrame) -> pd.DataFrame:
+    if summary.empty:
+        return summary
+    rows = []
+    for _, sub in summary.groupby(["target", "mode", "cohort"]):
+        rows.append(
+            sub.sort_values(
+                ["overfit_penalized_score", "val_balanced_accuracy", "val_accuracy"],
+                ascending=False,
+            ).iloc[0]
+        )
+    return pd.DataFrame(rows).sort_values(["target", "cohort", "mode"]).reset_index(drop=True)
+
+
 def write_markdown(out_dir: Path, selected: pd.DataFrame, summary: pd.DataFrame) -> None:
+    robust = selected_by_overfit_penalty(summary)
     lines = [
         "# Corrected 6.11 Binary Efficiency Classification",
         "",
@@ -406,6 +497,24 @@ def write_markdown(out_dir: Path, selected: pd.DataFrame, summary: pd.DataFrame)
     for _, row in selected.iterrows():
         lines.append(
             "| {target} | {cohort} | {mode} | {model} | {test_accuracy:.3f} | {test_balanced_accuracy:.3f} | {test_macro_f1:.3f} | {test_roc_auc:.3f} | {test_n:.1f} |".format(
+                **row.to_dict()
+            )
+        )
+
+    lines.extend(
+        [
+            "",
+            "## Overfit-Penalized Selection",
+            "",
+            "This view subtracts a small penalty for train-validation accuracy and AUC gaps. Use it when two models have similar validation accuracy but one is clearly less overfit.",
+            "",
+            "| Target | Cohort | Label Mode | Selected Model | Train Acc | Val Acc | Test Acc | Train-Val Acc Gap | Train-Val AUC Gap | Test AUC |",
+            "| --- | --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ]
+    )
+    for _, row in robust.iterrows():
+        lines.append(
+            "| {target} | {cohort} | {mode} | {model} | {train_accuracy:.3f} | {val_accuracy:.3f} | {test_accuracy:.3f} | {train_val_accuracy_gap:.3f} | {train_val_auc_gap:.3f} | {test_roc_auc:.3f} |".format(
                 **row.to_dict()
             )
         )
@@ -477,11 +586,13 @@ def main() -> None:
     predictions_df = pd.concat(all_predictions, ignore_index=True) if all_predictions else pd.DataFrame()
     summary = summarize(metrics_df)
     selected = selected_by_validation(summary)
+    robust_selected = selected_by_overfit_penalty(summary)
 
     metrics_df.to_csv(out_dir / "fold_metrics.csv", index=False, encoding="utf-8-sig")
     predictions_df.to_csv(out_dir / "test_predictions.csv", index=False, encoding="utf-8-sig")
     summary.to_csv(out_dir / "model_summary.csv", index=False, encoding="utf-8-sig")
     selected.to_csv(out_dir / "validation_selected_summary.csv", index=False, encoding="utf-8-sig")
+    robust_selected.to_csv(out_dir / "overfit_penalized_selection.csv", index=False, encoding="utf-8-sig")
     write_markdown(out_dir, selected, summary)
     run_info = {
         "features_csv": str(Path(args.features_csv).resolve()),
@@ -509,6 +620,23 @@ def main() -> None:
                 "test_macro_f1",
                 "test_roc_auc",
                 "test_n",
+            ]
+        ].to_string(index=False)
+    )
+    print("\nOverfit-penalized summary:")
+    print(
+        robust_selected[
+            [
+                "target",
+                "cohort",
+                "mode",
+                "model",
+                "train_accuracy",
+                "val_accuracy",
+                "test_accuracy",
+                "train_val_accuracy_gap",
+                "train_val_auc_gap",
+                "test_roc_auc",
             ]
         ].to_string(index=False)
     )

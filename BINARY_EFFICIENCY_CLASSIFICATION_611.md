@@ -9,6 +9,15 @@
 - 分类只分高/低两类
 - 分别测试所有样本高/低，以及只保留高低两端的更容易任务
 
+Update after overfit-control rerun:
+
+- The initial `select200_svm_rbf` model is useful as the first strong baseline, but it had a larger train-validation AUC gap.
+- The recommended corrected NUtE binary models are now documented in `NUTE_BINARY_OVERFIT_CONTROL_611.md`.
+- Recommended fixed-split NUtE results after regularization:
+  - median split: `select80_svm_linear_c0p1`, accuracy `0.687`
+  - low/high thirds: `select80_svm_rbf_c0p1`, accuracy `0.742`
+  - low/high quartiles: `select80_svm_rbf_c0p1`, accuracy `0.744`
+
 ## Label Definitions
 
 所有阈值都只用每折训练集计算，再应用到 validation/test。

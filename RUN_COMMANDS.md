@@ -188,6 +188,20 @@ Current corrected TotalN result:
 TotalN V10/PL1 corrected global-selected hybrid_vote: MAE 0.634, RMSE 0.798, R2 0.244
 ```
 
+Corrected NUtE high/low binary classification with overfit control:
+
+```powershell
+python -B scripts\evaluate_binary_efficiency_classification.py --targets NUtE --cohorts all --modes median_all,extreme_33,extreme_25 --output-dir outputs\target_probe\binary_nute_611_v10_pl1_overfit_control --models select50_svm_rbf_c0p1,select50_svm_rbf_c0p3,select80_svm_rbf_c0p1,select80_svm_rbf_c0p3,select80_svm_rbf_c0p6,select120_svm_rbf_c0p1,select120_svm_rbf_c0p3,select120_svm_rbf_c0p6,select160_svm_rbf_c0p3,select160_svm_rbf_c0p6,select200_svm_rbf,select80_svm_linear_c0p1,select120_svm_linear_c0p1,select80_logistic_l2_c0p1,select120_logistic_l2,select160_logistic_l2_c0p2,extra_trees_500,extra_trees_500_leaf3,extra_trees_500_leaf5,random_forest_500_leaf3,random_forest_500_leaf5,hist_gbdt_regularized
+```
+
+Current corrected overfit-controlled binary result:
+
+```text
+median_all:  select80_svm_linear_c0p1, accuracy 0.687, train-val AUC gap 0.066
+extreme_33:  select80_svm_rbf_c0p1,    accuracy 0.742, train-val AUC gap 0.047
+extreme_25:  select80_svm_rbf_c0p1,    accuracy 0.744, train-val AUC gap 0.053
+```
+
 Corrected NUtE unseen-variety check:
 
 ```powershell

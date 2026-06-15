@@ -43,8 +43,9 @@ Corrected high-vs-low binary classification check:
 
 - See `BINARY_EFFICIENCY_CLASSIFICATION_611.md`.
 - See `BINARY_SPLIT_STRATEGY_COMPARISON_611.md` for the direct median-split vs drop-middle comparison.
-- `NUtE` all-sample median high/low classification reaches accuracy `0.681` on the fixed group split.
-- If the task is changed to only classify the low/high extremes, `NUtE` improves to accuracy `0.734` for low/high thirds and `0.748` for low/high quartiles; AUC reaches `0.809`.
+- See `NUTE_BINARY_OVERFIT_CONTROL_611.md` for the regularized overfit-control rerun.
+- After overfit control, `NUtE` all-sample median high/low classification reaches accuracy `0.687` on the fixed group split with `select80_svm_linear_c0p1`.
+- If the task is changed to only classify the low/high extremes, the regularized `NUtE` model reaches accuracy `0.742` for low/high thirds and `0.744` for low/high quartiles. The train-validation AUC gap drops from about `0.14-0.17` to about `0.05-0.07`.
 - A random-split diagnostic can occasionally reach `0.817` on low/high quartiles, but the 50-split mean is `0.730`. Therefore `0.8` is possible under a favorable/easier split, but not yet a stable strict result in this project.
 
 See `NUTE_RESEARCH_DIRECTION.md` for the teacher-facing framing and reproduce commands.
