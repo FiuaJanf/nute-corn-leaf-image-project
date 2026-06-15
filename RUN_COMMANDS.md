@@ -383,6 +383,26 @@ outputs/target_probe/nute_level_classification/fold_level_summary.csv
 Current result: pooled accuracy 57.90%, within-1 93.71%, QWK 0.572.
 Medium-class recall is low (0.352), so the practical value is low-vs-high screening.
 
+## Pretrained Embedding Probe For Corrected 6.11 NUtE
+
+Small probe only. This does not replace the current reporting line.
+
+```powershell
+python scripts\pretrained_embedding_probe_611.py
+```
+
+Outputs:
+
+```text
+outputs/target_probe/pretrained_embedding_probe_611/
+PRETRAINED_EMBEDDING_PROBE_611.md
+```
+
+Current conclusion: ResNet18 crop embedding did not clearly improve corrected
+NUtE. `hand_701` regression R2 was `0.195` in the probe, while
+`hand_701_plus_deep_embedding` dropped to `0.175`; binary AUC also dropped from
+`0.728` to `0.720`.
+
 ## Run Unseen-Variety Split
 
 ```powershell
