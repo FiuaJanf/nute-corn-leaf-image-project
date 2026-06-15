@@ -234,6 +234,25 @@ a {
   color: var(--accent-strong);
   text-decoration: none;
 }
+:focus-visible {
+  outline: 3px solid #0f5b50;
+  outline-offset: 3px;
+}
+.skip-link {
+  position: absolute;
+  left: 18px;
+  top: -48px;
+  z-index: 20;
+  padding: 10px 14px;
+  border-radius: 6px;
+  background: #fff;
+  color: var(--accent-strong);
+  font-weight: 800;
+  box-shadow: var(--shadow);
+}
+.skip-link:focus {
+  top: 12px;
+}
 .shell {
   width: min(1240px, calc(100vw - 36px));
   margin: 22px auto 48px;
@@ -271,6 +290,36 @@ h1 {
   font-size: 13px;
   font-weight: 700;
 }
+.top-actions {
+  display: grid;
+  gap: 10px;
+  justify-items: stretch;
+}
+.integrity-badge {
+  position: relative;
+  max-width: 220px;
+  border: 1px solid #cfe0dc;
+  border-radius: 8px;
+  background: #fbfdfc;
+  color: #28484d;
+  font-size: 12px;
+  line-height: 1.45;
+}
+.integrity-badge summary {
+  cursor: pointer;
+  min-height: 38px;
+  padding: 9px 11px;
+  font-weight: 800;
+  list-style-position: inside;
+}
+.integrity-badge div {
+  padding: 0 12px 12px;
+  color: var(--muted);
+}
+.integrity-badge ul {
+  margin: 8px 0 0 18px;
+  padding: 0;
+}
 .nav {
   display: flex;
   flex-wrap: wrap;
@@ -307,6 +356,126 @@ h1 {
   font-size: 18px;
   line-height: 1.45;
   font-weight: 700;
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(360px, 0.95fr);
+  gap: 22px;
+  align-items: stretch;
+  margin-top: 18px;
+  padding: 26px;
+  border: 1px solid #cfe0dc;
+  border-radius: 8px;
+  background:
+    linear-gradient(135deg, rgba(228, 241, 237, 0.78), rgba(255, 255, 255, 0.96) 54%),
+    #ffffff;
+  box-shadow: var(--shadow);
+}
+.hero-kicker {
+  display: inline-flex;
+  width: fit-content;
+  margin-bottom: 14px;
+  padding: 5px 9px;
+  border: 1px solid #bcd4ce;
+  border-radius: 6px;
+  background: #f7fbfa;
+  color: var(--accent-strong);
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 0;
+}
+.hero-title {
+  margin: 0;
+  max-width: 780px;
+  color: #12302f;
+  font-size: 38px;
+  line-height: 1.14;
+  text-wrap: pretty;
+}
+.hero-claim {
+  margin: 18px 0 0;
+  max-width: 760px;
+  color: #315257;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.hero-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 22px;
+}
+.action-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 42px;
+  padding: 9px 13px;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 800;
+}
+.action-link.secondary {
+  background: #fff;
+  color: var(--accent-strong);
+}
+.hero-visual {
+  display: grid;
+  align-content: stretch;
+}
+.visual-comparison {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.image-frame {
+  min-height: 230px;
+  padding: 10px;
+  border: 1px solid #d6e4e0;
+  border-radius: 8px;
+  background: #f8fbfa;
+}
+.image-frame img {
+  width: 100%;
+  min-height: 210px;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: 6px;
+  background: #060807;
+}
+.image-frame label {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 800;
+}
+.visual-caption {
+  margin-top: 12px;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.55;
+}
+.visual-flow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 14px;
+}
+.visual-flow span {
+  display: inline-flex;
+  min-height: 30px;
+  align-items: center;
+  padding: 5px 9px;
+  border: 1px solid #cfe0dc;
+  border-radius: 6px;
+  background: #fff;
+  color: #28484d;
+  font-size: 12px;
+  font-weight: 900;
 }
 .metrics {
   display: grid;
@@ -460,6 +629,63 @@ button:hover {
   color: #5f4012;
   line-height: 1.6;
 }
+.research-note {
+  border-color: #bfd8d2;
+  background: #f4fbf8;
+  color: #28484d;
+}
+.model-lanes {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+.model-lane {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.model-lane b {
+  display: block;
+  margin-bottom: 6px;
+  color: #21383b;
+}
+.process-bar {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 12px 0 18px;
+}
+.process-step {
+  min-height: 78px;
+  padding: 13px;
+  border: 1px solid #cfe0dc;
+  border-radius: 8px;
+  background: #f7fbfa;
+}
+.process-step span {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  margin-bottom: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: #fff;
+  font-size: 13px;
+  font-weight: 900;
+}
+.process-step b {
+  display: block;
+  color: #21383b;
+}
+.process-step small {
+  display: block;
+  margin-top: 4px;
+  color: var(--muted);
+  line-height: 1.45;
+}
 .upload-warning {
   margin-top: 12px;
   border-color: #ddb977;
@@ -533,6 +759,66 @@ button:hover {
   font-size: 20px;
   line-height: 1.1;
   font-variant-numeric: tabular-nums;
+}
+.nute-dashboard {
+  display: grid;
+  grid-template-columns: minmax(280px, 0.85fr) minmax(0, 1.15fr);
+  gap: 18px;
+  align-items: center;
+  margin-top: 14px;
+}
+.nute-gauge {
+  padding: 18px;
+  border: 1px solid #cfe0dc;
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.gauge-score {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  align-items: end;
+  margin-bottom: 14px;
+}
+.gauge-score strong {
+  color: var(--accent-strong);
+  font-size: 42px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.gauge-score span {
+  color: var(--muted);
+  font-weight: 800;
+}
+.gauge-track {
+  position: relative;
+  height: 18px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #d8b765 0 38%, #70aaa0 38% 64%, #1f7a5b 64% 100%);
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+}
+.gauge-pointer {
+  position: absolute;
+  top: -8px;
+  left: var(--nute-pos);
+  width: 3px;
+  height: 34px;
+  border-radius: 3px;
+  background: #173236;
+  transform: translateX(-50%);
+}
+.gauge-labels {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.gauge-labels span:nth-child(2) {
+  text-align: center;
+}
+.gauge-labels span:nth-child(3) {
+  text-align: right;
 }
 .range-badge {
   display: inline-flex;
@@ -651,6 +937,7 @@ th, td {
   text-align: left;
   vertical-align: top;
   line-height: 1.45;
+  overflow-wrap: anywhere;
 }
 th {
   color: #2d4549;
@@ -665,10 +952,54 @@ td.num {
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 18px;
 }
+.two-col > div {
+  min-width: 0;
+  overflow-x: auto;
+}
 .reason-grid {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
+}
+.evidence-chain {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 14px;
+}
+.evidence-step {
+  min-height: 168px;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+  position: relative;
+}
+.evidence-step::after {
+  content: none;
+  display: none;
+}
+.evidence-index {
+  display: inline-grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-bottom: 10px;
+  border-radius: 50%;
+  background: var(--accent-soft);
+  color: var(--accent-strong);
+  font-weight: 900;
+}
+.evidence-step b {
+  display: block;
+  margin-bottom: 6px;
+  color: #21383b;
+}
+.evidence-step strong {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--accent-strong);
+  font-variant-numeric: tabular-nums;
 }
 .reason-card {
   min-height: 128px;
@@ -718,6 +1049,81 @@ td.num {
   font-size: 13px;
   line-height: 1.55;
 }
+.fold-panel {
+  margin-top: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fff;
+}
+.fold-panel summary {
+  cursor: pointer;
+  min-height: 46px;
+  padding: 12px 14px;
+  color: #21383b;
+  font-weight: 800;
+}
+.fold-panel > div {
+  padding: 0 16px 16px;
+  overflow-x: auto;
+}
+.defense-list {
+  display: grid;
+  gap: 12px;
+}
+.defense-list details {
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.defense-list summary {
+  cursor: pointer;
+  min-height: 48px;
+  padding: 13px 15px;
+  color: #21383b;
+  font-weight: 800;
+}
+.defense-list .answer {
+  padding: 0 15px 15px;
+  color: var(--muted);
+  line-height: 1.65;
+}
+.presentation-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+.presentation-list div {
+  min-width: 0;
+  overflow-x: auto;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.presentation-list b {
+  display: block;
+  margin-bottom: 4px;
+  color: #21383b;
+}
+.floating-actions {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 10;
+  display: grid;
+  gap: 8px;
+}
+.floating-actions a {
+  min-height: 38px;
+  padding: 9px 12px;
+  border: 1px solid #cfe0dc;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.94);
+  color: var(--accent-strong);
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 8px 20px rgba(24, 43, 47, 0.12);
+}
 .file-list td:first-child {
   width: 260px;
   font-family: Consolas, "Courier New", monospace;
@@ -730,19 +1136,51 @@ td.num {
   line-height: 1.6;
 }
 @media (max-width: 980px) {
-  .topbar, .layout, .result-grid, .upload-zone, .two-col, .download-row { display: block; }
+  .topbar, .layout, .result-grid, .upload-zone, .two-col, .download-row, .hero, .nute-dashboard { display: block; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workflow, .figures, .preview-grid, .reason-grid, .scope-grid, .summary-grid, .processed-grid, .processed-meta { grid-template-columns: 1fr; }
+  .workflow, .figures, .preview-grid, .reason-grid, .scope-grid, .summary-grid, .processed-grid, .processed-meta, .process-bar, .model-lanes, .visual-comparison { grid-template-columns: 1fr; }
+  .evidence-chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .evidence-step::after { display: none; }
   .status-pill { margin-top: 14px; }
+  .top-actions { justify-items: stretch; }
+  .integrity-badge { max-width: none; margin-top: 10px; }
   button { margin-top: 12px; width: 100%; }
+  .hero-visual { margin-top: 18px; }
 }
 @media (max-width: 600px) {
   .shell { width: min(100vw - 24px, 1240px); margin-top: 12px; }
   .topbar, .panel { padding: 18px; }
   h1 { font-size: 24px; }
+  .hero { padding: 18px; }
+  .hero-title { font-size: 28px; }
+  .hero-claim { font-size: 17px; }
   .metrics { grid-template-columns: 1fr; }
   .score { font-size: 42px; }
+  .gauge-score strong { font-size: 34px; }
   .processed-images { grid-template-columns: 1fr; }
+  .evidence-chain { grid-template-columns: 1fr; }
+  .floating-actions { position: static; margin-top: 18px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+@media print {
+  body { background: #fff; }
+  .shell { width: 100%; margin: 0; }
+  .nav, .floating-actions, .footer-note, button, input[type=file], .download-link { display: none !important; }
+  .topbar, .panel, .hero, .metric, .summary-tile, .processed-card, .reason-card, .evidence-step, .fold-panel {
+    box-shadow: none !important;
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+  .panel, .hero { margin-top: 14px; }
+  .panel.presentation-break { break-before: page; page-break-before: always; }
+  a { color: #12302f; }
 }
 """
 
@@ -1123,10 +1561,175 @@ def nute_evidence_cards() -> str:
     )
 
 
+def nute_evidence_chain() -> str:
+    steps = []
+    for index, (title, value, note) in enumerate(NUTE_EVIDENCE, start=1):
+        steps.append(
+            f"""
+        <div class="evidence-step">
+          <span class="evidence-index">{index}</span>
+          <b>{html.escape(title)}</b>
+          <strong>{html.escape(value)}</strong>
+          <div class="muted">{html.escape(note)}</div>
+        </div>
+            """
+        )
+    return '<div class="evidence-chain">' + "".join(steps) + "</div>"
+
+
+def demo_process_bar() -> str:
+    steps = [
+        ("图片读取", "支持单张或批量上传"),
+        ("叶片 mask", "黑底叶片前景分割"),
+        ("701 维特征", "颜色、指数、纹理、形态"),
+        ("双线输出", "叶氮应用线 + NUtE 科研线"),
+    ]
+    return (
+        '<div class="process-bar" aria-label="图片预测流程">'
+        + "".join(
+            f"""
+        <div class="process-step">
+          <span>✓</span>
+          <b>{html.escape(title)}</b>
+          <small>{html.escape(note)}</small>
+        </div>
+            """
+            for title, note in steps
+        )
+        + "</div>"
+    )
+
+
+def model_lanes_html() -> str:
+    return """
+<div class="model-lanes">
+  <div class="model-lane">
+    <b>叶片氮浓度模型：calibrated_fold_ensemble</b>
+    <div class="muted">应用线，用于田间快速氮素诊断原型；输出连续氮浓度参考值和低/中/高参考区间。</div>
+  </div>
+  <div class="model-lane">
+    <b>NUtE 模型：corrected 6.11 V10/PL1 extra_trees</b>
+    <div class="muted">科研筛查线，用于判断高/低氮利用效率潜力；不包装成精确 NUtE 实验室测量。</div>
+  </div>
+</div>
+"""
+
+
+def nute_gauge_html(value: float, label: str) -> str:
+    # Keep the gauge range broad enough that ordinary corrected 6.11 scores do not pin at the edges.
+    position = max(0.0, min(100.0, (float(value) - 25.0) / 25.0 * 100.0))
+    return f"""
+<div class="nute-dashboard">
+  <div class="nute-gauge" style="--nute-pos: {position:.1f}%">
+    <div class="gauge-score">
+      <div>
+        <span>NUtE reference score</span>
+        <strong>{float(value):.2f}</strong>
+      </div>
+      <span>{html.escape(label)}</span>
+    </div>
+    <div class="gauge-track" aria-hidden="true"><div class="gauge-pointer"></div></div>
+    <div class="gauge-labels">
+      <span>低 ≤ {NUTE_LOW_CUT:.1f}</span>
+      <span>中 ≤ {NUTE_HIGH_CUT:.1f}</span>
+      <span>高 &gt; {NUTE_HIGH_CUT:.1f}</span>
+    </div>
+  </div>
+  <div class="notice research-note">
+    这个分数用于排序和高/低潜力筛查。corrected 6.11 下连续回归 R² 0.188，
+    因此它适合作为材料初筛参考，不适合作为单株 NUtE 的精确数值结论。
+  </div>
+</div>
+"""
+
+
+def sample_leaf_visual() -> str:
+    candidates: list[Path] = []
+    df = read_csv(CSV_PATHS["split_metadata"])
+    if df is not None and "image_path" in df.columns:
+        for raw in df["image_path"].dropna().astype(str).head(80):
+            candidates.append(Path(raw))
+    for image_path in candidates:
+        if image_path.exists():
+            try:
+                original_uri, overlay_uri = mask_overlay_data_uri(image_path)
+            except Exception:
+                break
+            return f"""
+<div class="hero-visual">
+  <div class="visual-comparison">
+    <div class="image-frame">
+      <label>标准化叶片原图</label>
+      <img src="{original_uri}" alt="标准化黑色背景玉米叶片原图" loading="eager" decoding="async">
+    </div>
+    <div class="image-frame">
+      <label>叶片 mask 与增强显示</label>
+      <img src="{overlay_uri}" alt="叶片 mask 提取结果" loading="eager" decoding="async">
+    </div>
+  </div>
+  <div class="visual-flow">
+    <span>image</span><span>mask</span><span>features</span><span>AI screening</span>
+  </div>
+  <div class="visual-caption">
+    demo 只对这类标准化叶片图像负责；田间杂乱背景、整株冠层照片需要另做分割和采样流程。
+  </div>
+</div>
+"""
+    return """
+<div class="hero-visual">
+  <div class="notice error">未找到可预览的样例图片，但上传预测功能仍可使用。</div>
+</div>
+"""
+
+
+def defense_qa_html() -> str:
+    qa = [
+        (
+            "这是不就是把连续 NUtE 硬切成 high/low？",
+            "不是只靠硬切。我们先做连续回归，看到预测分数和真实 NUtE 有正向排序关系；再用回归分数切 high/low 也能达到 accuracy 0.677、AUC 0.739。二分类模型只是把这个排序信号转成更适合育种初筛的任务形式。",
+        ),
+        (
+            "R² 0.188 为什么还有价值？",
+            "它不能说明精确测量能力强，但说明图像特征能解释一部分 NUtE 差异。对老师的问题来说，更关键的是能否把高效和低效材料拉开，而不是把每个样本的连续值报到很准。",
+        ),
+        (
+            "有没有数据泄漏？",
+            "主实验按 plot + rep + nitrogen 分组，避免同一生物学分组的多张图跨训练和测试。未见品种压力测试中，测试品种完全不进入训练集，最大泄漏重叠为 0。",
+        ),
+        (
+            "为什么不用 CNN 或更大的深度学习做主线？",
+            "我们做过从零训练 TinyCNN，也做过 ImageNet 预训练 ResNet18 embedding probe。deep embedding 单独或和 hand_701 拼接都没有稳定提升 R²、Spearman 或 AUC，所以当前主线采用更稳的手工特征 + 机器学习。",
+        ),
+        (
+            "U-Net 还有没有用？",
+            "有用，但位置要说清楚。当前单图 NUtE demo 主模型不是 U-Net；组级多图路径加入 U-Net 后 R² 从 0.197 提到 0.212，说明它对多图组级分析有增益。",
+        ),
+        (
+            "为什么不直接说准确率 0.8？",
+            "random split 或更极端样本筛查有机会接近 0.8，但 fixed group split 的稳健主结果是 median_all 0.687，高低两端 0.742-0.744。正式汇报用稳健口径，避免挑最好看的数字。",
+        ),
+    ]
+    return (
+        '<div class="defense-list">'
+        + "".join(
+            f"""
+        <details>
+          <summary>{html.escape(question)}</summary>
+          <div class="answer">{html.escape(answer)}</div>
+        </details>
+            """
+            for question, answer in qa
+        )
+        + "</div>"
+    )
+
+
 def nav(active: str) -> str:
     items = [
         ("overview", "/", "项目总览"),
         ("predict", "/predict", "图片预测"),
+        ("presentation", "/presentation", "汇报模式"),
+        ("defense", "/defense", "追问模式"),
         ("experiments", "/experiments", "实验结果"),
         ("methods", "/methods", "方法解释"),
         ("files", "/files", "代码文件"),
@@ -1141,7 +1744,7 @@ def nav(active: str) -> str:
 def page_shell(active: str, content: str) -> bytes:
     metrics = hybrid_metrics()
     nute_metrics = best_nute_metrics()
-    nute_status = f'<br>NUtE 排序 R² {nute_metrics["r2"]:.3f}' if nute_metrics else ""
+    nute_status = f'<br>NUtE R² {nute_metrics["r2"]:.3f} / high-low 0.687' if nute_metrics else ""
     doc = f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1151,18 +1754,36 @@ def page_shell(active: str, content: str) -> bytes:
   <style>{STYLE}</style>
 </head>
 <body>
-  <main class="shell">
+  <a class="skip-link" href="#content">跳到主要内容</a>
+  <main id="content" class="shell">
     <header class="topbar">
       <div>
         <h1>{APP_TITLE}</h1>
         <div class="subtitle">
-          用标准化玉米叶片 RGB 图片评估叶片氮浓度、TotalN 与 NUtE，并把数据、模型和评估过程放在同一个本地页面里。
+          用标准化玉米叶片 RGB 图片评估叶片氮浓度、TotalN 与 NUtE；当前科研主线是 NUtE 高/低潜力筛查。
         </div>
         {nav(active)}
       </div>
-      <div class="status-pill">叶氮 RMSE {metrics["rmse"]:.3f}<br>叶氮 R² {metrics["r2"]:.3f}{nute_status}</div>
+      <div class="top-actions">
+        <div class="status-pill">叶氮 RMSE {metrics["rmse"]:.3f}<br>叶氮 R² {metrics["r2"]:.3f}{nute_status}</div>
+        <details class="integrity-badge">
+          <summary>6.11 corrected</summary>
+          <div>
+            <ul>
+              <li>旧 NUtE R² 0.460 已作为 historical/superseded。</li>
+              <li>正式结果使用 corrected 6.11 标签。</li>
+              <li>模型选择采用 validation-selected 口径。</li>
+              <li>fixed group split 泄漏检查为 0。</li>
+            </ul>
+          </div>
+        </details>
+      </div>
     </header>
     {content}
+    <div class="floating-actions">
+      <a href="/presentation">5分钟汇报顺序</a>
+      <a href="/defense">Defense Mode</a>
+    </div>
     <div class="footer-note">
       本应用读取本地模型和实验结果文件，定位为课程项目展示与研究原型，不替代实验室化学测定。
     </div>
@@ -1213,41 +1834,51 @@ def overview_page() -> bytes:
     nute_metrics = best_nute_metrics()
     nute_unseen = nute_unseen_variety_metrics()
     nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
+    hero_visual = sample_leaf_visual()
     cards = [
-        ("有效图片", stats["images"], "包含不同视角和 PL1 / PL2 重复拍摄"),
-        ("生物学分组", stats["groups"], "按 plot + rep + nitrogen 分组划分"),
+        ("有效图片", stats["images"], "R1/R3/V5/V10 与 PL1/PL2 标准化叶片图"),
+        ("生物学分组", stats["groups"], "按 plot + rep + nitrogen 做无泄漏划分"),
         ("品种数量", stats["varieties"], "覆盖约 200 个玉米品种"),
-        ("氮浓度范围", stats["target_range"], "来自表型 Excel 的真实标签"),
-        ("主模型 R²", f"{metrics['r2']:.3f}", "约解释 20% 叶片氮浓度变异"),
+        ("high/low", "0.687", "corrected 6.11 fixed group split"),
+        ("高低两端", "0.742-0.744", "去掉中间模糊样本后的初筛水平"),
     ]
-    if group_metrics:
-        cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
-    if nute_metrics:
-        cards.append(("NUtE 排序信号 R²", f"{nute_metrics['r2']:.3f}", "支撑高/低潜力筛查，不包装成精确测量"))
-    if nute_unseen:
-        cards.append(("未见品种 R²", f"{nute_unseen['r2']:.3f}", "10 次按品种留出，无品种重叠"))
     metrics_html = "".join(
         f'<div class="metric"><span>{label}</span><b>{value}</b><span>{note}</span></div>'
         for label, value, note in cards
     )
     content = f"""
-<section class="metrics">{metrics_html}</section>
-<section class="value-line">
-  项目主线已调整为：标准化玉米叶片 RGB 图像能否提供 NUtE 高/低潜力筛查信号；叶片氮浓度保留为田间应用线，TotalN 作为对照线。
+<section class="hero">
+  <div>
+    <span class="hero-kicker">6.11 corrected · validation-selected</span>
+    <h2 class="hero-title">基于标准化玉米叶片图像的 NUtE 高/低潜力筛查</h2>
+    <p class="hero-claim">
+      当前结果不能替代实验室测定，但能证明叶片 RGB 表型中存在 NUtE 相关排序信号；
+      因此最稳的展示方式是做高/低氮利用效率材料初筛。
+    </p>
+    <div class="hero-actions">
+      <a class="action-link" href="/predict">进入上传预测</a>
+      <a class="action-link secondary" href="/presentation">打开 5 分钟汇报顺序</a>
+      <a class="action-link secondary" href="/defense">查看老师追问口径</a>
+    </div>
+  </div>
+  {hero_visual}
 </section>
+<section class="metrics">{metrics_html}</section>
 <section class="layout">
   <div>
     <section class="panel">
       <h2 class="section-title">快速预测入口</h2>
+      {demo_process_bar()}
       {upload_form(compact=True)}
+      {model_lanes_html()}
     </section>
     <section class="panel">
-      <h2 class="section-title">项目流程</h2>
+      <h2 class="section-title">项目主线</h2>
       <div class="workflow">
-        <div class="step"><strong>1. 数据匹配</strong><div class="muted">从文件名解析 plot、重复、氮处理、视角和植株编号，并和表型数据合并。</div></div>
-        <div class="step"><strong>2. 无泄漏划分</strong><div class="muted">以 `plot_id + rep + nitrogen` 为分组键，固定 75% / 15% / 10% 测试策略。</div></div>
-        <div class="step"><strong>3. 图像特征</strong><div class="muted">基于叶片 mask 提取颜色、植被指数、形态、纹理和黄化比例等特征。</div></div>
-        <div class="step"><strong>4. 模型展示</strong><div class="muted">使用校准五折集成模型做本地预测，并展示 mask、特征和参考精度。</div></div>
+        <div class="step"><strong>1. 叶氮浓度</strong><div class="muted">应用线：用于田间快速氮素诊断原型，当前校准五折 RMSE {metrics["rmse"]:.3f}、R² {metrics["r2"]:.3f}。</div></div>
+        <div class="step"><strong>2. NUtE</strong><div class="muted">科研主线：连续回归 R² {nute_metrics["r2"]:.3f}，不强调精确值，转化为高/低潜力筛查。</div></div>
+        <div class="step"><strong>3. TotalN</strong><div class="muted">对照线：受整株生物量影响更大，单张叶片图难以完整代表整株吸氮量。</div></div>
+        <div class="step"><strong>4. 深度特征排查</strong><div class="muted">TinyCNN 和 ResNet18 embedding 未稳定超过 hand_701，当前不把 CNN 作为主卖点。</div></div>
       </div>
     </section>
     <section class="panel">
@@ -1255,7 +1886,7 @@ def overview_page() -> bytes:
       <div class="notice">
         当前 demo 不把 NUtE 连续值当作精确测量，而是用连续排序信号、二分类结果、真实分布差异和深度特征负结果共同支撑“高/低潜力初筛”。
       </div>
-      <div class="reason-grid">{nute_evidence_cards()}</div>
+      {nute_evidence_chain()}
     </section>
   </div>
   <aside class="panel">
@@ -1443,6 +2074,11 @@ def result_page(
         )
     content = f"""
 <section class="panel">
+  <h2 class="section-title">本次图片处理流程</h2>
+  {demo_process_bar()}
+  {model_lanes_html()}
+</section>
+<section class="panel">
   <div class="result-grid">
     <div>
       <h2 class="section-title">{html.escape(str(aggregate["result_title"]))}</h2>
@@ -1478,19 +2114,16 @@ def result_page(
     f'''<section class="panel">
   <h2 class="section-title">NUtE 高/低潜力筛查（科研原型）</h2>
   <div class="notice">
-    本模块不把 NUtE 连续值包装成精确测量，而是把参考分数映射为低/中/高潜力等级。
+    本模块把 NUtE 参考分数映射为低/中/高潜力等级。
     corrected 6.11 下连续回归只能提供排序证据，因此更适合做材料氮高效 vs 氮低效的初筛。
     当前基于标准化黑色背景叶片图像，结论不适用于田间整株冠层。
   </div>
+  {nute_gauge_html(float(nute_aggregate["value"]), str(nute_aggregate["label"]))}
   <div class="summary-grid">
-    <div class="summary-tile"><span>{html.escape(str(aggregate["scope_label"]))}NUtE 参考分数</span><b>{nute_aggregate["value"]:.2f}</b></div>
-    <div class="summary-tile"><span>综合潜力等级</span><b>{html.escape(str(nute_aggregate["label"]))}</b></div>
+    <div class="summary-tile"><span>综合方式</span><b>{html.escape(str(aggregate["method"]))}</b></div>
     <div class="summary-tile"><span>逐图均值</span><b>{nute_aggregate["mean"]:.2f}</b></div>
+    <div class="summary-tile"><span>标准差</span><b>{nute_aggregate["std"]:.2f}</b></div>
     <div class="summary-tile"><span>范围</span><b>{nute_aggregate["min"]:.2f}-{nute_aggregate["max"]:.2f}</b></div>
-  </div>
-  <div class="muted">
-    分界阈值：低 &le; {NUTE_LOW_CUT:.1f}，中 &le; {NUTE_HIGH_CUT:.1f}，高 > {NUTE_HIGH_CUT:.1f}
-    | 参考：overfit-controlled high/low accuracy 0.687，高低两端 accuracy 0.742-0.744
   </div>
   <table>
     <thead><tr><th>文件名</th><th>NUtE 参考分数</th><th>潜力等级</th></tr></thead>
@@ -1500,7 +2133,7 @@ def result_page(
     )}</tbody>
   </table>
   <h3>模型可信度证据</h3>
-  <div class="reason-grid">{nute_evidence_cards()}</div>
+  {nute_evidence_chain()}
 </section>''' if has_nute else ""
 }
 <section class="panel">
@@ -1529,14 +2162,17 @@ def predict_page(message: str = "") -> bytes:
     content = f"""
 {msg}
 <section class="panel">
+  <h2 class="section-title">上传前先确认采样含义</h2>
+  {demo_process_bar()}
   {upload_form(compact=False)}
+  {model_lanes_html()}
 </section>
 <section class="panel">
   <h2 class="section-title">预测说明</h2>
   <div class="two-col">
     <div class="muted">
-      上传后会调用最终保存的 `calibrated_fold_ensemble` 模型。系统会先生成叶片前景 mask，
-      再提取颜色、植被指数、形态、纹理、黄化比例等特征。多图上传时会逐张预测，再按采样对象输出综合氮水平。
+      上传后系统会先生成叶片前景 mask，再提取颜色、植被指数、形态、纹理、黄化比例等特征。
+      多图上传时会逐张预测，并根据“同一植株多视角”或“同一区域多株”的选择输出不同含义的综合水平。
     </div>
     <div class="notice">
       同一植株多视角模式输出该植株的综合水平；同一区域多株模式输出该小区/采样区域的综合水平。
@@ -1544,8 +2180,113 @@ def predict_page(message: str = "") -> bytes:
     </div>
   </div>
 </section>
+<section class="panel">
+  <h2 class="section-title">NUtE 输出怎么读</h2>
+  <div class="notice research-note">
+    NUtE 只作为高/低潜力筛查原型展示：低 ≤ {NUTE_LOW_CUT:.1f}，中 ≤ {NUTE_HIGH_CUT:.1f}，高 &gt; {NUTE_HIGH_CUT:.1f}。
+    现场汇报时建议强调“存在排序信号，可以辅助筛查”，不要说它能直接精确测出氮利用效率。
+  </div>
+</section>
 """
     return page_shell("predict", content)
+
+
+def presentation_page() -> bytes:
+    stats = dataset_stats()
+    metrics = hybrid_metrics()
+    nute_metrics = best_nute_metrics()
+    nute_unseen = nute_unseen_variety_metrics()
+    nute_group_no = group_regression_metrics(CSV_PATHS["group_nute_no_unet"])
+    nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
+    hero_visual = sample_leaf_visual()
+    unseen_note = (
+        f"未见品种压力测试：R² {nute_unseen['r2']:.3f}，RMSE {nute_unseen['rmse']:.3f}，"
+        f"Pearson {nute_unseen['pearson']:.3f}，最大泄漏重叠 {nute_unseen['max_leakage_overlap']}。"
+        if nute_unseen
+        else "未见品种压力测试结果文件暂未读取到。"
+    )
+    unet_note = (
+        f"U-Net 组级多图路线：R² {nute_group_no['r2']:.3f} -> {nute_group_unet['r2']:.3f}，"
+        f"说明 U-Net 对组级分析有增益，但不是当前单图 demo 主模型。"
+        if nute_group_no and nute_group_unet
+        else "U-Net 组级对照结果文件暂未读取到。"
+    )
+    content = f"""
+<section class="hero">
+  <div>
+    <span class="hero-kicker">5 分钟汇报顺序</span>
+    <h2 class="hero-title">一句话结论：图像不能精确替代 NUtE 实测，但能用于高/低潜力初筛</h2>
+    <p class="hero-claim">
+      主线是 NUtE；叶氮浓度作为应用线，TotalN 作为对照线。old 0.460 只作为历史结果，不进入 corrected 6.11 正式结论。
+    </p>
+  </div>
+  {hero_visual}
+</section>
+<section class="metrics">
+  <div class="metric"><span>有效图片</span><b>{stats["images"]}</b><span>标准化叶片 RGB 图</span></div>
+  <div class="metric"><span>生物学分组</span><b>{stats["groups"]}</b><span>group split 防止同组泄漏</span></div>
+  <div class="metric"><span>叶氮应用线</span><b>R² {metrics["r2"]:.3f}</b><span>RMSE {metrics["rmse"]:.3f}</span></div>
+  <div class="metric"><span>NUtE 回归</span><b>R² {nute_metrics["r2"]:.3f}</b><span>排序信号，不作精确测量</span></div>
+  <div class="metric"><span>NUtE high/low</span><b>0.687</b><span>高低两端 0.742-0.744</span></div>
+</section>
+<section class="panel presentation-break">
+  <h2 class="section-title">1. 老师问题</h2>
+  <div class="notice research-note">
+    标准化玉米叶片图像能不能反映氮利用效率 NUtE？如果能，是否能像人工育种家一样，对高效和低效材料做早期筛查？
+  </div>
+</section>
+<section class="panel presentation-break">
+  <h2 class="section-title">2. 上传演示</h2>
+  {demo_process_bar()}
+  {upload_form(compact=True)}
+  {model_lanes_html()}
+</section>
+<section class="panel presentation-break">
+  <h2 class="section-title">3. NUtE 高/低筛查证据链</h2>
+  {nute_evidence_chain()}
+</section>
+<section class="panel presentation-break">
+  <h2 class="section-title">4. 方法流程与泛化检查</h2>
+  <div class="workflow">
+    <div class="step"><strong>数据修正</strong><div class="muted">6.11 表型修正后，重复二标签更新；旧标签高分不再作为当前结果。</div></div>
+    <div class="step"><strong>无泄漏划分</strong><div class="muted">按 plot + rep + nitrogen 分组；测试集只做最终评估。</div></div>
+    <div class="step"><strong>未见品种压力测试</strong><div class="muted">{html.escape(unseen_note)}</div></div>
+    <div class="step"><strong>深度特征排查</strong><div class="muted">ResNet18 embedding 未超过 hand_701；当前不改变主线。</div></div>
+  </div>
+  <div class="notice">{html.escape(unet_note)}</div>
+</section>
+<section class="panel presentation-break">
+  <h2 class="section-title">5. 代码与结果索引</h2>
+  <div class="presentation-list">
+    <div><b>demo</b><span class="code">python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser</span></div>
+    <div><b>当前 NUtE demo model</b><span class="code">outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib</span></div>
+    <div><b>回归支撑二分类</b><span class="code">REGRESSION_SUPPORTS_BINARY_SCREENING_611.md</span></div>
+    <div><b>深度特征负结果</b><span class="code">PRETRAINED_EMBEDDING_PROBE_611.md</span></div>
+    <div><b>PPT 结构</b><span class="code">FINAL_PRESENTATION_OUTLINE_611.md</span></div>
+  </div>
+</section>
+"""
+    return page_shell("presentation", content)
+
+
+def defense_page() -> bytes:
+    content = f"""
+<section class="panel">
+  <h2 class="section-title">老师追问模式</h2>
+  <div class="notice research-note">
+    这页专门用于答辩时快速回答科研问题：为什么做 NUtE、为什么不用 old 0.460、为什么 R² 不高仍有价值、为什么不把 CNN 作为主线。
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">高频追问与回答</h2>
+  {defense_qa_html()}
+</section>
+<section class="panel">
+  <h2 class="section-title">可直接展示的证据链</h2>
+  {nute_evidence_chain()}
+</section>
+"""
+    return page_shell("defense", content)
 
 
 def experiments_page() -> bytes:
@@ -1576,14 +2317,14 @@ def experiments_page() -> bytes:
     figure_html = "".join(figures) if figures else '<div class="notice error">没有找到报告图片。</div>'
     content = f"""
 <section class="panel">
-  <h2 class="section-title">当前默认模型</h2>
+  <h2 class="section-title">叶氮浓度应用线</h2>
   <table>
     <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
     <tr><th>MAE</th><td>{current["mae"]:.3f}</td></tr>
     <tr><th>RMSE</th><td>{current["rmse"]:.3f}</td></tr>
     <tr><th>R²</th><td>{current["r2"]:.3f}</td></tr>
   </table>
-  <div class="muted">该结果来自验证集线性校准后的五折模型平均，提升较小，但目前是固定测试集上的最好结果。</div>
+  <div class="muted">该结果用于 demo 的叶片氮浓度应用线，适合做趋势诊断原型；不是当前科研问题的唯一主线。</div>
 </section>
 <section class="panel">
   <h2 class="section-title">科研主线：NUtE 高/低潜力筛查</h2>
@@ -1598,8 +2339,16 @@ def experiments_page() -> bytes:
     组级结果采用严格 validation-selected 数字。
     best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
   </div>
+  <table>
+    <thead><tr><th>任务口径</th><th>正式结果</th><th>推荐解读</th></tr></thead>
+    <tbody>
+      <tr><td>全样本 high/low</td><td>accuracy 0.687</td><td>用于稳健主结果，不宣称稳定 0.8。</td></tr>
+      <tr><td>去掉中间模糊样本</td><td>accuracy 0.742-0.744</td><td>更接近育种/材料高低两端初筛场景。</td></tr>
+      <tr><td>回归分数切 high/low</td><td>accuracy 0.677 / AUC 0.739</td><td>证明不是只靠分类标签硬切。</td></tr>
+    </tbody>
+  </table>
   <h3>模型可信度证据</h3>
-  <div class="reason-grid">{nute_evidence_cards()}</div>
+  {nute_evidence_chain()}
   {
     f'''<div class="notice">
       未见品种泛化检查：{nute_unseen["varieties"]} 个品种，{nute_unseen["repeats"]} 次重复，每次约 20% 品种完全留作测试。
@@ -1620,12 +2369,16 @@ def experiments_page() -> bytes:
   </div>
 </section>
 <section class="panel">
-  <h2 class="section-title">NUtE 视角/植株位点筛查</h2>
-  {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
-  <div class="muted">
-    这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；
-    该视角筛查来自旧标签下的历史结果；6.11 修正后，V10/PL1 corrected 单图主结果为 R² 0.188。
-  </div>
+  <details class="fold-panel">
+    <summary>历史视角/植株位点筛查（pre-6.11，仅作路径说明）</summary>
+    <div>
+      {html_table(nute_view_scan, ["experiment", "mae", "rmse", "r2"], max_rows=8)}
+      <div class="muted">
+        这张表使用普通 106 维特征快速筛查。V10/PL1 和 R3/PL1 最接近；
+        该视角筛查来自旧标签下的历史结果；6.11 修正后，V10/PL1 corrected 单图主结果为 R² 0.188。
+      </div>
+    </div>
+  </details>
 </section>
 {
   f'''<section class="panel">
@@ -1646,35 +2399,49 @@ def experiments_page() -> bytes:
   </section>''' if group_metrics else ""
 }
 <section class="panel">
-  <h2 class="section-title">主模型五折结果</h2>
-  {html_table(aggregate, ["stat", "mae", "rmse", "r2"], max_rows=2)}
-  {html_table(fold, ["fold", "best_model_by_val", "val_rmse", "model", "mae", "rmse", "r2"], max_rows=5)}
+  <details class="fold-panel">
+    <summary>叶氮浓度主模型五折结果</summary>
+    <div>
+      {html_table(aggregate, ["stat", "mae", "rmse", "r2"], max_rows=2)}
+      {html_table(fold, ["fold", "best_model_by_val", "val_rmse", "model", "mae", "rmse", "r2"], max_rows=5)}
+    </div>
+  </details>
 </section>
 <section class="panel">
-  <h2 class="section-title">结果图</h2>
-  <div class="figures">{figure_html}</div>
+  <details class="fold-panel">
+    <summary>历史结果图与对照图</summary>
+    <div class="figures">{figure_html}</div>
+  </details>
 </section>
 <section class="panel">
-  <h2 class="section-title">视角和植株位置对比</h2>
-  {html_table(view, ["view", "plant", "feature_set", "model", "mae", "rmse", "r2"], max_rows=8, sort_by="rmse")}
+  <details class="fold-panel">
+    <summary>叶氮浓度视角和植株位置对比</summary>
+    <div>{html_table(view, ["view", "plant", "feature_set", "model", "mae", "rmse", "r2"], max_rows=8, sort_by="rmse")}</div>
+  </details>
 </section>
 <section class="panel">
-  <h2 class="section-title">特征消融实验</h2>
-  {html_table(ablation, ["feature_set", "feature_count", "model", "mae", "rmse", "r2"], max_rows=8, sort_by="rmse")}
+  <details class="fold-panel">
+    <summary>特征消融实验</summary>
+    <div>{html_table(ablation, ["feature_set", "feature_count", "model", "mae", "rmse", "r2"], max_rows=8, sort_by="rmse")}</div>
+  </details>
 </section>
 <section class="panel">
-  <h2 class="section-title">未见品种验证与氮处理误差</h2>
-  <div class="two-col">
-    <div>{html_table(variety, ["feature_set", "model", "mae", "rmse", "r2"], max_rows=4, sort_by="rmse")}</div>
-    <div>{html_table(nitrogen, ["nitrogen", "n", "mae", "rmse", "bias"], max_rows=4)}</div>
-  </div>
+  <details class="fold-panel">
+    <summary>叶氮浓度未见品种验证与氮处理误差</summary>
+    <div class="two-col">
+      <div>{html_table(variety, ["feature_set", "model", "mae", "rmse", "r2"], max_rows=4, sort_by="rmse")}</div>
+      <div>{html_table(nitrogen, ["nitrogen", "n", "mae", "rmse", "bias"], max_rows=4)}</div>
+    </div>
+  </details>
 </section>
 <section class="panel">
-  <h2 class="section-title">划分检查与 CNN 对照</h2>
-  <div class="two-col">
-    <div>{html_table(split, ["fold", "train_rows", "val_rows", "test_rows", "train_groups", "val_groups", "test_groups", "leaking_group_count"], max_rows=5)}</div>
-    <div>{html_table(cnn, ["experiment", "model", "image_mode", "image_size", "best_epoch", "mae", "rmse", "r2"], max_rows=5, sort_by="rmse")}</div>
-  </div>
+  <details class="fold-panel">
+    <summary>划分检查与 CNN 对照</summary>
+    <div class="two-col">
+      <div>{html_table(split, ["fold", "train_rows", "val_rows", "test_rows", "train_groups", "val_groups", "test_groups", "leaking_group_count"], max_rows=5)}</div>
+      <div>{html_table(cnn, ["experiment", "model", "image_mode", "image_size", "best_epoch", "mae", "rmse", "r2"], max_rows=5, sort_by="rmse")}</div>
+    </div>
+  </details>
 </section>
 """
     return page_shell("experiments", content)
@@ -1699,8 +2466,8 @@ def methods_page() -> bytes:
       不同植株位置图片不会被拆到训练集和测试集两边。`leaking_group_count` 用来检查是否存在跨集合泄漏。
     </div>
     <div class="notice">
-      品种跨集合更准确地说是“品种泛化风险”，不是默认意义的数据泄漏。当前 V10/PL1 泛化检查没有真正的未见品种测试，
-      但处理间偏差稳定，训练样本量与测试误差几乎无相关，暂未看到明显按品种样本量记忆的迹象。
+      品种跨集合更准确地说是“品种泛化风险”，不是默认意义的数据泄漏。6.11 corrected 后已完成未见品种压力测试：
+      10 次重复，每次测试品种完全不进入训练集，R² 0.170、RMSE 6.371、Pearson 0.419，最大泄漏重叠 0。
     </div>
   </div>
 </section>
@@ -1750,7 +2517,7 @@ def files_page() -> bytes:
         ("TEACHER_FINAL_STORYLINE_611.md", "面向老师汇报的最终叙事和谨慎表述。"),
         ("FINAL_PRESENTATION_OUTLINE_611.md", "最终 PPT 每页该放什么图、讲什么话。"),
         ("CURRENT_BEST_RESULTS.md", "当前最好结果速查。"),
-        ("reports/final_report_draft.md", "课程报告草稿。"),
+        ("final_report_draft_611.md", "6.11 修正后的课程报告草稿。"),
         ("RUN_COMMANDS.md", "常用运行命令。"),
     ]
     file_rows = "".join(
@@ -1769,6 +2536,7 @@ def files_page() -> bytes:
   <span class="code">python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser</span>
   <span class="code">python -B demo_app.py --host 127.0.0.1 --port 8765 --open-browser</span>
   <span class="code">python -B make_final_report.py</span>
+  <div class="notice">现场展示优先打开 `/presentation`，老师追问时打开 `/defense`。</div>
 </section>
 <section class="panel">
   <h2 class="section-title">汇报时的推荐说法</h2>
@@ -1835,6 +2603,12 @@ class FullDemoHandler(BaseHTTPRequestHandler):
             return
         if path == "/predict":
             self._send_html(predict_page())
+            return
+        if path == "/presentation":
+            self._send_html(presentation_page())
+            return
+        if path == "/defense":
+            self._send_html(defense_page())
             return
         if path == "/experiments":
             self._send_html(experiments_page())
