@@ -568,7 +568,9 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 - 多视角 MIL；
 - 更强原图特征。
 
-## 17. NUtE 科研主线调整
+## 17. NUtE 科研主线调整（pre-6.11 historical）
+
+> 注意：本节记录的是 6.11 表型修正前的历史探索结果。表中的 `R2 0.460` 及相关旧标签结果均已被 6.11 corrected 标签重跑结果 superseded，不能作为当前正式结论。
 
 结合老师提出的“图像/株型能否反映氮吸收和氮利用效率”问题，以及当前数据补跑结果，项目主线建议从单纯叶片氮浓度预测调整为：
 
@@ -583,7 +585,7 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 | NUtE | R3/PL1 single-image, per-fold validation-selected | `7.822` | `10.524` | `0.424` |
 | NUtE | R3/PL1 single-image, global validation-selected `tree_vote` | `7.710` | `10.379` | `0.440` |
 | NUtE | V10/PL1 single-image, global validation-selected `extra_trees` | `7.624` | `10.325` | `0.452` |
-| NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` |
+| NUtE | V10/PL1 single-image, tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` historical / superseded |
 | NUtE | group multi-image, no U-Net | `7.768` | `10.613` | `0.414` |
 | NUtE | group multi-image, with U-Net | `7.712` | `10.516` | `0.425` |
 
@@ -592,7 +594,7 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 - `NUtE` 作为科研汇报主线。
 - `Leaf nitrogen concentration` 作为田间快速诊断 demo 线。
 - `TotalN` 作为对照线，不再作为核心卖点。
-- NUtE 单图当前主结果采用 V10/PL1 增强 701 维特征和 tuned `extra_trees_1000_mf040_leaf1`，比旧 R3/PL1 `tree_vote` 更强。
+- NUtE 单图当时主结果采用 V10/PL1 增强 701 维特征和 tuned `extra_trees_1000_mf040_leaf1`；6.11 corrected 后该结论已降级为 historical / superseded。
 - U-Net/mask/组级多图特征继续保留，因为它们在 NUtE 组级路径上已有小幅正向增益；但当前单图主结果不是由 U-Net 取得。
 - 汇报时必须说明当前图像是黑色背景标准化叶片图，不是自然田间整株图像，避免把结论夸大成完整田间株型识别。
 
@@ -600,9 +602,11 @@ D:\CodexSpace\outputs\corn_nitrogen_repro_package_20260612_230731.zip
 
 - 普通 106 维特征下，`V10/PL1` 与 `R3/PL1` 最强，R2 均约 `0.411`。
 - `PL1` 明显强于 `PL2`。
-- 增强 701 维特征后，`V10/PL1` extra_trees 提升到 R2 `0.452`，超过旧 `R3/PL1` tree_vote 的 R2 `0.440`，因此作为当前单图主结果。
+- 增强 701 维特征后，`V10/PL1` extra_trees 在旧标签下提升到 R2 `0.452`，超过旧 `R3/PL1` tree_vote 的 R2 `0.440`；该判断现在只作为 pre-6.11 historical 记录。
 
-## 18. NUtE tuned ExtraTrees 小幅优化
+## 18. NUtE tuned ExtraTrees 小幅优化（pre-6.11 historical）
+
+> 注意：本节为旧标签探索记录，`0.452 -> 0.460` 的提升已经被 6.11 corrected 标签重跑结果 superseded。
 
 在 V10/PL1 增强 701 维特征基础上，补跑了面向表格特征的现代树模型与 ExtraTrees 小网格：
 
@@ -623,10 +627,10 @@ scripts/nute_booster_experiments.py
 | Target | 设置 | MAE | RMSE | R2 | 说明 |
 |---|---|---:|---:|---:|---|
 | NUtE | V10/PL1 baseline `extra_trees` | `7.624` | `10.325` | `0.452` | 旧 V10 基线 |
-| NUtE | V10/PL1 tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` | 当前单图主结果 |
+| NUtE | V10/PL1 tuned `extra_trees_1000_mf040_leaf1` | `7.670` | `10.251` | `0.460` | historical / superseded old-label result |
 
 解释：
-- 这次是小幅稳定优化：R2 从 `0.452` 到 `0.460`，RMSE 从 `10.325` 到 `10.251`。
+- 这次在旧标签下是小幅稳定优化：R2 从 `0.452` 到 `0.460`，RMSE 从 `10.325` 到 `10.251`；6.11 corrected 后不能再作为正式数字。
 - LightGBM/XGBoost/CatBoost 没有在连续 NUtE 回归上超过 tuned ExtraTrees。
 - `select100_extra_trees_700_mf040_leaf1` 的等级筛查 QWK 可到 `0.605`，但连续 R2 没赢，因此只作为后续“高/低 NUtE 潜力筛查”方向，不替代主回归模型。
 - demo 的 NUtE bundle 已切到：
@@ -659,7 +663,7 @@ scripts/nute_unseen_variety_check.py
 补充：
 - `max_leakage_overlap = 0`，没有检测到品种或 group 泄漏。
 - dummy baseline 的 R2 接近 0，说明主模型不是只靠均值预测。
-- 未见品种 R2 低于固定 group split 的 `0.460`，说明新材料泛化确实更难。
+- 未见品种 R2 低于旧标签固定 group split 的 `0.460`（historical / superseded），说明新材料泛化确实更难。
 - 但 R2 `0.379`、Pearson `0.619` 仍是正信号，可以在汇报中说“标准化叶片图像对 NUtE 有可迁移的表型信号”，不能说已经完成自然田间整株泛化。
 
 输出目录：
@@ -692,7 +696,7 @@ PHENOTYPE_611_AUDIT.md
 因此旧 NUtE 结果：
 
 ```text
-V10/PL1 tuned ExtraTrees: R2 0.460, RMSE 10.251
+V10/PL1 tuned ExtraTrees: R2 0.460, RMSE 10.251  # historical / superseded old-label result
 ```
 
 必须视为作废或历史错误标签结果，不能再作为当前主结论。

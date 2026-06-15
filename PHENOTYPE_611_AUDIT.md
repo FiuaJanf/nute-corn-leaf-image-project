@@ -91,7 +91,7 @@ Use these 6.11-corrected numbers from now on:
 The old NUtE headline result:
 
 ```text
-R2 0.460, RMSE 10.251
+R2 0.460, RMSE 10.251  # historical / superseded old-label result
 ```
 
 must be treated as superseded because it used the old incorrect NUtE labels.

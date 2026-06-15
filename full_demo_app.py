@@ -59,6 +59,39 @@ NUTE_DEFAULT_MODEL = (
 NUTE_LOW_CUT = 34.55
 NUTE_HIGH_CUT = 40.26
 
+NUTE_EVIDENCE = [
+    (
+        "连续回归排序信号",
+        "R² 0.188 / Pearson 0.439 / Spearman 0.455",
+        "说明图像里有方向性信号，但不适合包装成精确数值测量。",
+    ),
+    (
+        "回归分数切 high/low",
+        "accuracy 0.677 / AUC 0.739",
+        "不用二分类标签训练，也能把高低 NUtE 材料拉开。",
+    ),
+    (
+        "判 high 的真实 NUtE 更高",
+        "39.627 vs 33.873",
+        "模型预测 high 组的实测均值明显高于 predicted low 组。",
+    ),
+    (
+        "过拟合控制后二分类",
+        "median_all accuracy 0.687",
+        "采用 corrected 6.11 fixed group split，不用 test best observed 作为主数。",
+    ),
+    (
+        "高低两端筛查",
+        "accuracy 0.742-0.744",
+        "去掉中间模糊样本后，更符合育种/材料初筛的使用场景。",
+    ),
+    (
+        "ResNet18 embedding probe",
+        "没有超过 hand_701",
+        "预训练深度特征单独或拼接都没有稳定提升 R²、Spearman 或 AUC。",
+    ),
+]
+
 SCOPE_OPTIONS = {
     "single_plant": {
         "label": "同一植株多视角",
@@ -649,6 +682,12 @@ td.num {
   margin-bottom: 8px;
   color: #263d41;
 }
+.metric-mini {
+  margin-bottom: 6px;
+  color: #0f5b50;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
 .download-row {
   display: flex;
   justify-content: space-between;
@@ -1071,6 +1110,19 @@ def html_table(
     return f"<table><thead><tr>{headers}</tr></thead><tbody>{''.join(rows)}</tbody></table>"
 
 
+def nute_evidence_cards() -> str:
+    return "".join(
+        f"""
+        <div class="reason-card">
+          <b>{html.escape(title)}</b>
+          <div class="metric-mini">{html.escape(value)}</div>
+          <div class="muted">{html.escape(note)}</div>
+        </div>
+        """
+        for title, value, note in NUTE_EVIDENCE
+    )
+
+
 def nav(active: str) -> str:
     items = [
         ("overview", "/", "项目总览"),
@@ -1089,7 +1141,7 @@ def nav(active: str) -> str:
 def page_shell(active: str, content: str) -> bytes:
     metrics = hybrid_metrics()
     nute_metrics = best_nute_metrics()
-    nute_status = f'<br>NUtE R² {nute_metrics["r2"]:.3f}' if nute_metrics else ""
+    nute_status = f'<br>NUtE 排序 R² {nute_metrics["r2"]:.3f}' if nute_metrics else ""
     doc = f"""<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -1171,7 +1223,7 @@ def overview_page() -> bytes:
     if group_metrics:
         cards.append(("组级回归 R²", f"{group_metrics['r2']:.3f}", "多视角/多植株聚合，不是单图上传模型"))
     if nute_metrics:
-        cards.append(("NUtE 主线 R²", f"{nute_metrics['r2']:.3f}", "V10/PL1 单图 + 全局验证选择 extra_trees"))
+        cards.append(("NUtE 排序信号 R²", f"{nute_metrics['r2']:.3f}", "支撑高/低潜力筛查，不包装成精确测量"))
     if nute_unseen:
         cards.append(("未见品种 R²", f"{nute_unseen['r2']:.3f}", "10 次按品种留出，无品种重叠"))
     metrics_html = "".join(
@@ -1181,7 +1233,7 @@ def overview_page() -> bytes:
     content = f"""
 <section class="metrics">{metrics_html}</section>
 <section class="value-line">
-  项目主线已调整为：标准化玉米叶片 RGB 图像能否预测氮利用效率 NUtE，同时保留叶片氮浓度作为田间应用线。
+  项目主线已调整为：标准化玉米叶片 RGB 图像能否提供 NUtE 高/低潜力筛查信号；叶片氮浓度保留为田间应用线，TotalN 作为对照线。
 </section>
 <section class="layout">
   <div>
@@ -1198,12 +1250,19 @@ def overview_page() -> bytes:
         <div class="step"><strong>4. 模型展示</strong><div class="muted">使用校准五折集成模型做本地预测，并展示 mask、特征和参考精度。</div></div>
       </div>
     </section>
+    <section class="panel">
+      <h2 class="section-title">NUtE 高/低筛查可信度证据</h2>
+      <div class="notice">
+        当前 demo 不把 NUtE 连续值当作精确测量，而是用连续排序信号、二分类结果、真实分布差异和深度特征负结果共同支撑“高/低潜力初筛”。
+      </div>
+      <div class="reason-grid">{nute_evidence_cards()}</div>
+    </section>
   </div>
   <aside class="panel">
     <h2 class="section-title">当前结论</h2>
     <div class="notice">
-      单图上传 demo 同时输出叶片氮浓度和 NUtE 潜力等级：叶片氮浓度适合做田间快速诊断原型；
-      NUtE 适合支撑科研汇报中“图像表型能否反映氮利用效率”的问题。
+      单图上传 demo 同时输出叶片氮浓度和 NUtE 高/低潜力等级：叶片氮浓度适合做田间快速诊断原型；
+      NUtE 适合支撑科研汇报中“图像表型能否反映氮利用效率，并用于高低材料初筛”的问题。
     </div>
     <table>
       <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
@@ -1221,7 +1280,7 @@ def overview_page() -> bytes:
       f'''<div class="notice">
         NUtE 单图已按 6.11 修正标签重跑，采用 V10/PL1 增强 701 维特征 + 全局验证选择 {html.escape(str(nute_metrics["model"]))}，
         RMSE {nute_metrics["rmse"]:.3f}、R² {nute_metrics["r2"]:.3f}。
-        这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题，但当前只能说弱到中等信号。
+        这条线更贴近“叶片图像是否能反映氮高效利用材料”的科研问题，但当前只能说弱到中等连续排序信号；正式展示应转化为高/低潜力筛查。
       </div>''' if nute_metrics else ""
     }
     {
@@ -1417,28 +1476,31 @@ def result_page(
 </section>
 {
     f'''<section class="panel">
-  <h2 class="section-title">NUtE 潜力预测（科研原型）</h2>
+  <h2 class="section-title">NUtE 高/低潜力筛查（科研原型）</h2>
   <div class="notice">
-    NUtE 值按 6.11 corrected 训练集三分位阈值映射为低/中/高潜力等级。连续值 RMSE 约 6.6，不宜做精确排名；
-    建议用于材料氮高效 vs 氮低效的两端初筛。当前基于标准化黑色背景叶片图像，结论不适用于田间整株冠层。
+    本模块不把 NUtE 连续值包装成精确测量，而是把参考分数映射为低/中/高潜力等级。
+    corrected 6.11 下连续回归只能提供排序证据，因此更适合做材料氮高效 vs 氮低效的初筛。
+    当前基于标准化黑色背景叶片图像，结论不适用于田间整株冠层。
   </div>
   <div class="summary-grid">
-    <div class="summary-tile"><span>{html.escape(str(aggregate["scope_label"]))}综合 NUtE</span><b>{nute_aggregate["value"]:.2f}</b></div>
+    <div class="summary-tile"><span>{html.escape(str(aggregate["scope_label"]))}NUtE 参考分数</span><b>{nute_aggregate["value"]:.2f}</b></div>
     <div class="summary-tile"><span>综合潜力等级</span><b>{html.escape(str(nute_aggregate["label"]))}</b></div>
     <div class="summary-tile"><span>逐图均值</span><b>{nute_aggregate["mean"]:.2f}</b></div>
     <div class="summary-tile"><span>范围</span><b>{nute_aggregate["min"]:.2f}-{nute_aggregate["max"]:.2f}</b></div>
   </div>
   <div class="muted">
     分界阈值：低 &le; {NUTE_LOW_CUT:.1f}，中 &le; {NUTE_HIGH_CUT:.1f}，高 > {NUTE_HIGH_CUT:.1f}
-    | 参考：五折分类 within-1 accuracy 93.7%，QWK 0.572
+    | 参考：overfit-controlled high/low accuracy 0.687，高低两端 accuracy 0.742-0.744
   </div>
   <table>
-    <thead><tr><th>文件名</th><th>NUtE 预测值</th><th>潜力等级</th></tr></thead>
+    <thead><tr><th>文件名</th><th>NUtE 参考分数</th><th>潜力等级</th></tr></thead>
     <tbody>{"".join(
         "<tr><td>" + html.escape(str(item["filename"])) + "</td><td class='num'>" + format(float(item["nute_prediction"]), ".2f") + "</td><td>" + html.escape(str(item.get("nute_label", "—"))) + "</td></tr>"
         for item in results if item.get("nute_prediction") is not None
     )}</tbody>
   </table>
+  <h3>模型可信度证据</h3>
+  <div class="reason-grid">{nute_evidence_cards()}</div>
 </section>''' if has_nute else ""
 }
 <section class="panel">
@@ -1524,10 +1586,10 @@ def experiments_page() -> bytes:
   <div class="muted">该结果来自验证集线性校准后的五折模型平均，提升较小，但目前是固定测试集上的最好结果。</div>
 </section>
 <section class="panel">
-  <h2 class="section-title">科研主线：NUtE 预测</h2>
+  <h2 class="section-title">科研主线：NUtE 高/低潜力筛查</h2>
   <div class="notice">
-    汇报时建议把核心问题表述为：标准化玉米叶片 RGB 图像能否预测氮利用效率 NUtE？
-    叶片氮浓度保留为应用诊断线，TotalN 作为对照线。
+    汇报时建议把核心问题表述为：标准化玉米叶片 RGB 图像能否反映 NUtE 相关表型信号，并用于高/低氮利用效率材料初筛？
+    叶片氮浓度保留为应用诊断线，TotalN 作为对照线；不把当前 NUtE 连续值说成精确实验室替代测量。
   </div>
   {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=7)}
   <div class="muted">
@@ -1536,6 +1598,8 @@ def experiments_page() -> bytes:
     组级结果采用严格 validation-selected 数字。
     best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
   </div>
+  <h3>模型可信度证据</h3>
+  <div class="reason-grid">{nute_evidence_cards()}</div>
   {
     f'''<div class="notice">
       未见品种泛化检查：{nute_unseen["varieties"]} 个品种，{nute_unseen["repeats"]} 次重复，每次约 20% 品种完全留作测试。
@@ -1549,6 +1613,11 @@ def experiments_page() -> bytes:
       RMSE 从 {nute_group_no["rmse"]:.3f} 降到 {nute_group_unet["rmse"]:.3f}。
     </div>''' if nute_group_no and nute_group_unet else ""
   }
+  <div class="notice">
+    深度学习路线已做小规模排查：早期 TinyCNN 没有超过手工特征；ResNet18 ImageNet 预训练 embedding probe 中，
+    deep_embedding_only 明显弱于 hand_701，hand_701_plus_deep_embedding 也没有稳定提升 R²、Spearman 或 AUC。
+    因此当前主线继续使用手工特征 + 稳健机器学习模型。
+  </div>
 </section>
 <section class="panel">
   <h2 class="section-title">NUtE 视角/植株位点筛查</h2>
@@ -1638,9 +1707,10 @@ def methods_page() -> bytes:
 <section class="panel">
   <h2 class="section-title">老师可能追问的问题</h2>
   <div class="reason-grid">
-    <div class="reason-card"><b>现在回答的科学问题是什么</b><div class="muted">叶片图像是否能反映 NUtE、TotalN，还是叶片氮浓度。6.11 修正后，NUtE 信号变弱，但仍是更贴近老师问题的科研线。</div></div>
+    <div class="reason-card"><b>现在回答的科学问题是什么</b><div class="muted">标准化叶片图像是否存在 NUtE 相关排序信号，并能否用于高/低氮利用效率材料初筛。叶片氮浓度保留为应用线，TotalN 作为对照。</div></div>
     <div class="reason-card"><b>为什么不是只做 TotalN</b><div class="muted">TotalN 受整株生物量影响明显，单张标准化叶片图像很难完整代表整株吸氮量，因此更适合作为对照。</div></div>
     <div class="reason-card"><b>U-Net 还有没有用</b><div class="muted">当前 NUtE 单图主结果不是 U-Net；但在 6.11 corrected NUtE 组级多图路径上，U-Net 特征让 R² 从 0.197 提高到 0.212。</div></div>
+    <div class="reason-card"><b>为什么不用 CNN 做主线</b><div class="muted">从零训练 TinyCNN 和预训练 ResNet18 embedding 都没有稳定超过 701 维手工特征；当前样本量和黑底叶片图更适合特征工程 + 稳健机器学习。</div></div>
     <div class="reason-card"><b>哪些结论不能过度包装</b><div class="muted">当前图片是黑色背景叶片图，不是田间整株冠层图；汇报时应说“标准化叶片图像表型”，不要夸成完整田间株型识别。</div></div>
   </div>
 </section>
@@ -1675,6 +1745,10 @@ def files_page() -> bytes:
         ("corn_nitrogen_ai/train_cnn.py", "CNN baseline。"),
         ("optimize_group_regression_refit_nitrogen.py", "组级多图回归，可用 --target 切换 NUtE / TotalN / 叶氮浓度。"),
         ("NUTE_RESEARCH_DIRECTION.md", "NUtE 科研主线、结果表和老师问答口径。"),
+        ("REGRESSION_SUPPORTS_BINARY_SCREENING_611.md", "用连续回归和真实分布证明 high/low 分类不是硬切标签。"),
+        ("PRETRAINED_EMBEDDING_PROBE_611.md", "ResNet18 预训练 embedding probe，说明深度特征暂未超过 hand_701。"),
+        ("TEACHER_FINAL_STORYLINE_611.md", "面向老师汇报的最终叙事和谨慎表述。"),
+        ("FINAL_PRESENTATION_OUTLINE_611.md", "最终 PPT 每页该放什么图、讲什么话。"),
         ("CURRENT_BEST_RESULTS.md", "当前最好结果速查。"),
         ("reports/final_report_draft.md", "课程报告草稿。"),
         ("RUN_COMMANDS.md", "常用运行命令。"),
@@ -1701,7 +1775,7 @@ def files_page() -> bytes:
   <div class="notice">
     我们完成了从数据匹配、无泄漏划分、特征提取、模型验证到 Web 展示的完整闭环。
     应用 demo 能做叶片氮浓度趋势筛查；科研主线则比较叶片氮浓度、TotalN 和 NUtE，
-    目前 NUtE 的可预测性最好，更适合回答老师提出的氮高效利用问题。
+    目前 NUtE 更适合包装成“高/低潜力筛查”科研问题，而不是精确连续值测量。
   </div>
 </section>
 """

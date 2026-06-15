@@ -185,7 +185,7 @@ Global validation-selected calibrated model:
 tree_vote_calibrated, RMSE 10.434, R2 0.434
 ```
 
-This is worse than the uncalibrated R3/PL1 `tree_vote` R2 `0.440` and far below the current V10/PL1 tuned ExtraTrees R2 `0.460`, so do not use calibration as the main result unless new features change the situation.
+This was worse than the uncalibrated R3/PL1 `tree_vote` R2 `0.440` and far below the historical pre-6.11 V10/PL1 tuned ExtraTrees R2 `0.460` (**superseded old-label result**), so do not use calibration as the main result unless new features change the situation.
 
 2. Ordinary 106-feature view scan:
 
@@ -206,13 +206,13 @@ Interpretation:
 
 - PL1 is clearly better than PL2.
 - V10/PL1 and R3/PL1 are both promising under ordinary features.
-- V10/PL1 enhanced 701-feature tuned `extra_trees_1000_mf040_leaf1` currently wins with R2 `0.460`.
+- V10/PL1 enhanced 701-feature tuned `extra_trees_1000_mf040_leaf1` historically won with R2 `0.460`, but this is a **superseded old-label result** after the 6.11 correction.
 
 3. Nitrogen level classification has already been heavily optimized. It is no longer the main research line. Do not spend the next phase trying to squeeze another tiny classification gain unless the user explicitly asks.
 
 ## Completed Priorities, Do Not Re-Run Blindly
 
-Priority 1 is complete and later tuned: V10/PL1 enhanced 701-feature `extra_trees_1000_mf040_leaf1` is the current NUtE single-image main result, with MAE `7.670`, RMSE `10.251`, R2 `0.460`.
+Priority 1 is complete and later tuned: V10/PL1 enhanced 701-feature `extra_trees_1000_mf040_leaf1` was the historical NUtE single-image main result, with MAE `7.670`, RMSE `10.251`, R2 `0.460`; it is now **superseded by the corrected 6.11 labels**.
 
 Priority 2 is complete: `full_demo_app.py` now loads `outputs/final_models/nute_v10_pl1_extra_trees_1000_mf040_leaf1/model_bundle.joblib` and shows uploaded-image NUtE potential levels alongside the leaf nitrogen concentration output.
 
@@ -229,7 +229,7 @@ Priority 5 is complete as a lightweight explanation: tree-derived feature import
 Prepare concise answers for likely questions:
 
 - Why NUtE is the main scientific line instead of TotalN or leaf nitrogen concentration.
-- Why R2 `0.460` is meaningful but not enough for exact single-plant ranking.
+- Why the historical/superseded R2 `0.460` was meaningful under old labels but cannot be used as the current result.
 - Why the demo reports NUtE as low/medium/high potential.
 - Why U-Net is still useful in group-level work even though it is not the single-image winner.
 - What the current data cannot prove: natural field whole-plant performance. Strict unseen-variety evidence is now available, but it is still a standardized leaf-image result rather than a field whole-plant result.
@@ -330,14 +330,14 @@ Good teacher-facing statement:
 
 ```text
 我们不是只做一个会跑的 demo，而是在比较不同氮素性状与叶片图像表型之间的关系。
-叶片氮浓度适合做应用诊断，TotalN 受整株生物量影响较大，当前数据中 NUtE 的图像可预测性最高。
-V10/PL1 单图增强 701 维特征结合 tuned extra_trees_1000_mf040_leaf1 可达到 R2 0.460，说明叶片 RGB 图像中确实包含与氮利用效率有关的表型信号。
+叶片氮浓度适合做应用诊断，TotalN 受整株生物量影响较大，6.11 修正后当前主线应表述为 NUtE 高/低潜力筛查。
+V10/PL1 单图增强 701 维特征结合 tuned extra_trees_1000_mf040_leaf1 在旧标签下曾达到 R2 0.460；该结果现在是 historical / superseded，只能说明早期探索方向，不作为正式数字。
 但当前数据是标准化黑色背景叶片图，不是自然田间整株图像，所以结论应限定为“标准化叶片图像表型能反映 NUtE 的一部分变异”。
 ```
 
 Important caveats:
 
-- R2 `0.460` is meaningful but not laboratory-grade quantification.
+- Historical/superseded R2 `0.460` is not a current formal result and was not laboratory-grade quantification even before correction.
 - RMSE about `10.3` NUtE units means use it for screening/trend/potential, not exact value ranking.
 - Do not claim whole-plant field architecture unless new field images are available.
 - Do not use `best_observed_test` as the formal number.
