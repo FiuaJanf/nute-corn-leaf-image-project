@@ -9,8 +9,8 @@ Then open:
     http://127.0.0.1:8770
 
 This app keeps the lightweight demo_app.py unchanged and adds a richer project
-dashboard for presentation: overview, single/batch prediction, experiment
-tables, method notes, and code/file references.
+dashboard: overview, single/batch prediction, experiment tables, method notes,
+and code/file references.
 """
 
 from __future__ import annotations
@@ -1066,64 +1066,6 @@ td.num {
   padding: 0 16px 16px;
   overflow-x: auto;
 }
-.defense-list {
-  display: grid;
-  gap: 12px;
-}
-.defense-list details {
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfdfc;
-}
-.defense-list summary {
-  cursor: pointer;
-  min-height: 48px;
-  padding: 13px 15px;
-  color: #21383b;
-  font-weight: 800;
-}
-.defense-list .answer {
-  padding: 0 15px 15px;
-  color: var(--muted);
-  line-height: 1.65;
-}
-.presentation-list {
-  display: grid;
-  gap: 10px;
-  margin-top: 12px;
-}
-.presentation-list div {
-  min-width: 0;
-  overflow-x: auto;
-  padding: 13px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: #fbfdfc;
-}
-.presentation-list b {
-  display: block;
-  margin-bottom: 4px;
-  color: #21383b;
-}
-.floating-actions {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 10;
-  display: grid;
-  gap: 8px;
-}
-.floating-actions a {
-  min-height: 38px;
-  padding: 9px 12px;
-  border: 1px solid #cfe0dc;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.94);
-  color: var(--accent-strong);
-  font-size: 13px;
-  font-weight: 900;
-  box-shadow: 0 8px 20px rgba(24, 43, 47, 0.12);
-}
 .file-list td:first-child {
   width: 260px;
   font-family: Consolas, "Courier New", monospace;
@@ -1159,7 +1101,6 @@ td.num {
   .gauge-score strong { font-size: 34px; }
   .processed-images { grid-template-columns: 1fr; }
   .evidence-chain { grid-template-columns: 1fr; }
-  .floating-actions { position: static; margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
@@ -1172,14 +1113,13 @@ td.num {
 @media print {
   body { background: #fff; }
   .shell { width: 100%; margin: 0; }
-  .nav, .floating-actions, .footer-note, button, input[type=file], .download-link { display: none !important; }
+  .nav, .footer-note, button, input[type=file], .download-link { display: none !important; }
   .topbar, .panel, .hero, .metric, .summary-tile, .processed-card, .reason-card, .evidence-step, .fold-panel {
     box-shadow: none !important;
     break-inside: avoid;
     page-break-inside: avoid;
   }
   .panel, .hero { margin-top: 14px; }
-  .panel.presentation-break { break-before: page; page-break-before: always; }
   a { color: #12302f; }
 }
 """
@@ -1682,54 +1622,10 @@ def sample_leaf_visual() -> str:
 """
 
 
-def defense_qa_html() -> str:
-    qa = [
-        (
-            "这是不就是把连续 NUtE 硬切成 high/low？",
-            "不是只靠硬切。我们先做连续回归，看到预测分数和真实 NUtE 有正向排序关系；再用回归分数切 high/low 也能达到 accuracy 0.677、AUC 0.739。二分类模型只是把这个排序信号转成更适合育种初筛的任务形式。",
-        ),
-        (
-            "R² 0.188 为什么还有价值？",
-            "它不能说明精确测量能力强，但说明图像特征能解释一部分 NUtE 差异。对老师的问题来说，更关键的是能否把高效和低效材料拉开，而不是把每个样本的连续值报到很准。",
-        ),
-        (
-            "有没有数据泄漏？",
-            "主实验按 plot + rep + nitrogen 分组，避免同一生物学分组的多张图跨训练和测试。未见品种压力测试中，测试品种完全不进入训练集，最大泄漏重叠为 0。",
-        ),
-        (
-            "为什么不用 CNN 或更大的深度学习做主线？",
-            "我们做过从零训练 TinyCNN，也做过 ImageNet 预训练 ResNet18 embedding probe。deep embedding 单独或和 hand_701 拼接都没有稳定提升 R²、Spearman 或 AUC，所以当前主线采用更稳的手工特征 + 机器学习。",
-        ),
-        (
-            "U-Net 还有没有用？",
-            "有用，但位置要说清楚。当前单图 NUtE demo 主模型不是 U-Net；组级多图路径加入 U-Net 后 R² 从 0.197 提到 0.212，说明它对多图组级分析有增益。",
-        ),
-        (
-            "为什么不直接说准确率 0.8？",
-            "random split 或更极端样本筛查有机会接近 0.8，但 fixed group split 的稳健主结果是 median_all 0.687，高低两端 0.742-0.744。正式汇报用稳健口径，避免挑最好看的数字。",
-        ),
-    ]
-    return (
-        '<div class="defense-list">'
-        + "".join(
-            f"""
-        <details>
-          <summary>{html.escape(question)}</summary>
-          <div class="answer">{html.escape(answer)}</div>
-        </details>
-            """
-            for question, answer in qa
-        )
-        + "</div>"
-    )
-
-
 def nav(active: str) -> str:
     items = [
         ("overview", "/", "项目总览"),
         ("predict", "/predict", "图片预测"),
-        ("presentation", "/presentation", "汇报模式"),
-        ("defense", "/defense", "追问模式"),
         ("experiments", "/experiments", "实验结果"),
         ("methods", "/methods", "方法解释"),
         ("files", "/files", "代码文件"),
@@ -1772,7 +1668,7 @@ def page_shell(active: str, content: str) -> bytes:
             <ul>
               <li>旧 NUtE R² 0.460 已作为 historical/superseded。</li>
               <li>正式结果使用 corrected 6.11 标签。</li>
-              <li>模型选择采用 validation-selected 口径。</li>
+              <li>模型选择采用 validation-selected 规则。</li>
               <li>fixed group split 泄漏检查为 0。</li>
             </ul>
           </div>
@@ -1780,10 +1676,6 @@ def page_shell(active: str, content: str) -> bytes:
       </div>
     </header>
     {content}
-    <div class="floating-actions">
-      <a href="/presentation">5分钟汇报顺序</a>
-      <a href="/defense">Defense Mode</a>
-    </div>
     <div class="footer-note">
       本应用读取本地模型和实验结果文件，定位为课程项目展示与研究原型，不替代实验室化学测定。
     </div>
@@ -1857,8 +1749,7 @@ def overview_page() -> bytes:
     </p>
     <div class="hero-actions">
       <a class="action-link" href="/predict">进入上传预测</a>
-      <a class="action-link secondary" href="/presentation">打开 5 分钟汇报顺序</a>
-      <a class="action-link secondary" href="/defense">查看老师追问口径</a>
+      <a class="action-link secondary" href="/experiments">查看实验结果</a>
     </div>
   </div>
   {hero_visual}
@@ -1893,7 +1784,7 @@ def overview_page() -> bytes:
     <h2 class="section-title">当前结论</h2>
     <div class="notice">
       单图上传 demo 同时输出叶片氮浓度和 NUtE 高/低潜力等级：叶片氮浓度适合做田间快速诊断原型；
-      NUtE 适合支撑科研汇报中“图像表型能否反映氮利用效率，并用于高低材料初筛”的问题。
+      NUtE 适合支撑“图像表型能否反映氮利用效率，并用于高低材料初筛”的科研问题。
     </div>
     <table>
       <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
@@ -2184,109 +2075,11 @@ def predict_page(message: str = "") -> bytes:
   <h2 class="section-title">NUtE 输出怎么读</h2>
   <div class="notice research-note">
     NUtE 只作为高/低潜力筛查原型展示：低 ≤ {NUTE_LOW_CUT:.1f}，中 ≤ {NUTE_HIGH_CUT:.1f}，高 &gt; {NUTE_HIGH_CUT:.1f}。
-    现场汇报时建议强调“存在排序信号，可以辅助筛查”，不要说它能直接精确测出氮利用效率。
+    使用时建议强调“存在排序信号，可以辅助筛查”，不要说它能直接精确测出氮利用效率。
   </div>
 </section>
 """
     return page_shell("predict", content)
-
-
-def presentation_page() -> bytes:
-    stats = dataset_stats()
-    metrics = hybrid_metrics()
-    nute_metrics = best_nute_metrics()
-    nute_unseen = nute_unseen_variety_metrics()
-    nute_group_no = group_regression_metrics(CSV_PATHS["group_nute_no_unet"])
-    nute_group_unet = group_regression_metrics(CSV_PATHS["group_nute_unet"])
-    hero_visual = sample_leaf_visual()
-    unseen_note = (
-        f"未见品种压力测试：R² {nute_unseen['r2']:.3f}，RMSE {nute_unseen['rmse']:.3f}，"
-        f"Pearson {nute_unseen['pearson']:.3f}，最大泄漏重叠 {nute_unseen['max_leakage_overlap']}。"
-        if nute_unseen
-        else "未见品种压力测试结果文件暂未读取到。"
-    )
-    unet_note = (
-        f"U-Net 组级多图路线：R² {nute_group_no['r2']:.3f} -> {nute_group_unet['r2']:.3f}，"
-        f"说明 U-Net 对组级分析有增益，但不是当前单图 demo 主模型。"
-        if nute_group_no and nute_group_unet
-        else "U-Net 组级对照结果文件暂未读取到。"
-    )
-    content = f"""
-<section class="hero">
-  <div>
-    <span class="hero-kicker">5 分钟汇报顺序</span>
-    <h2 class="hero-title">一句话结论：图像不能精确替代 NUtE 实测，但能用于高/低潜力初筛</h2>
-    <p class="hero-claim">
-      主线是 NUtE；叶氮浓度作为应用线，TotalN 作为对照线。old 0.460 只作为历史结果，不进入 corrected 6.11 正式结论。
-    </p>
-  </div>
-  {hero_visual}
-</section>
-<section class="metrics">
-  <div class="metric"><span>有效图片</span><b>{stats["images"]}</b><span>标准化叶片 RGB 图</span></div>
-  <div class="metric"><span>生物学分组</span><b>{stats["groups"]}</b><span>group split 防止同组泄漏</span></div>
-  <div class="metric"><span>叶氮应用线</span><b>R² {metrics["r2"]:.3f}</b><span>RMSE {metrics["rmse"]:.3f}</span></div>
-  <div class="metric"><span>NUtE 回归</span><b>R² {nute_metrics["r2"]:.3f}</b><span>排序信号，不作精确测量</span></div>
-  <div class="metric"><span>NUtE high/low</span><b>0.687</b><span>高低两端 0.742-0.744</span></div>
-</section>
-<section class="panel presentation-break">
-  <h2 class="section-title">1. 老师问题</h2>
-  <div class="notice research-note">
-    标准化玉米叶片图像能不能反映氮利用效率 NUtE？如果能，是否能像人工育种家一样，对高效和低效材料做早期筛查？
-  </div>
-</section>
-<section class="panel presentation-break">
-  <h2 class="section-title">2. 上传演示</h2>
-  {demo_process_bar()}
-  {upload_form(compact=True)}
-  {model_lanes_html()}
-</section>
-<section class="panel presentation-break">
-  <h2 class="section-title">3. NUtE 高/低筛查证据链</h2>
-  {nute_evidence_chain()}
-</section>
-<section class="panel presentation-break">
-  <h2 class="section-title">4. 方法流程与泛化检查</h2>
-  <div class="workflow">
-    <div class="step"><strong>数据修正</strong><div class="muted">6.11 表型修正后，重复二标签更新；旧标签高分不再作为当前结果。</div></div>
-    <div class="step"><strong>无泄漏划分</strong><div class="muted">按 plot + rep + nitrogen 分组；测试集只做最终评估。</div></div>
-    <div class="step"><strong>未见品种压力测试</strong><div class="muted">{html.escape(unseen_note)}</div></div>
-    <div class="step"><strong>深度特征排查</strong><div class="muted">ResNet18 embedding 未超过 hand_701；当前不改变主线。</div></div>
-  </div>
-  <div class="notice">{html.escape(unet_note)}</div>
-</section>
-<section class="panel presentation-break">
-  <h2 class="section-title">5. 代码与结果索引</h2>
-  <div class="presentation-list">
-    <div><b>demo</b><span class="code">python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser</span></div>
-    <div><b>当前 NUtE demo model</b><span class="code">outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib</span></div>
-    <div><b>回归支撑二分类</b><span class="code">REGRESSION_SUPPORTS_BINARY_SCREENING_611.md</span></div>
-    <div><b>深度特征负结果</b><span class="code">PRETRAINED_EMBEDDING_PROBE_611.md</span></div>
-    <div><b>PPT 结构</b><span class="code">FINAL_PRESENTATION_OUTLINE_611.md</span></div>
-  </div>
-</section>
-"""
-    return page_shell("presentation", content)
-
-
-def defense_page() -> bytes:
-    content = f"""
-<section class="panel">
-  <h2 class="section-title">老师追问模式</h2>
-  <div class="notice research-note">
-    这页专门用于答辩时快速回答科研问题：为什么做 NUtE、为什么不用 old 0.460、为什么 R² 不高仍有价值、为什么不把 CNN 作为主线。
-  </div>
-</section>
-<section class="panel">
-  <h2 class="section-title">高频追问与回答</h2>
-  {defense_qa_html()}
-</section>
-<section class="panel">
-  <h2 class="section-title">可直接展示的证据链</h2>
-  {nute_evidence_chain()}
-</section>
-"""
-    return page_shell("defense", content)
 
 
 def experiments_page() -> bytes:
@@ -2329,18 +2122,18 @@ def experiments_page() -> bytes:
 <section class="panel">
   <h2 class="section-title">科研主线：NUtE 高/低潜力筛查</h2>
   <div class="notice">
-    汇报时建议把核心问题表述为：标准化玉米叶片 RGB 图像能否反映 NUtE 相关表型信号，并用于高/低氮利用效率材料初筛？
+    建议把核心问题表述为：标准化玉米叶片 RGB 图像能否反映 NUtE 相关表型信号，并用于高/低氮利用效率材料初筛？
     叶片氮浓度保留为应用诊断线，TotalN 作为对照线；不把当前 NUtE 连续值说成精确实验室替代测量。
   </div>
   {html_table(target_table, ["target", "scope", "model", "mae", "rmse", "r2"], max_rows=7)}
   <div class="muted">
     表中 NUtE 单图主结果采用 6.11 corrected 标签、V10/PL1 增强 701 维特征和跨五折统一验证集选择的 extra_trees；
-    未见品种留出是更严格的泛化压力测试，不能直接和固定五折主结果混为同一口径；
+    未见品种留出是更严格的泛化压力测试，不能直接和固定五折主结果混为同一评估设置；
     组级结果采用严格 validation-selected 数字。
-    best-observed-test 只用于判断后续优化空间，不作为正式汇报主数。
+    best-observed-test 只用于判断后续优化空间，不作为正式主结果。
   </div>
   <table>
-    <thead><tr><th>任务口径</th><th>正式结果</th><th>推荐解读</th></tr></thead>
+    <thead><tr><th>任务定义</th><th>正式结果</th><th>推荐解读</th></tr></thead>
     <tbody>
       <tr><td>全样本 high/low</td><td>accuracy 0.687</td><td>用于稳健主结果，不宣称稳定 0.8。</td></tr>
       <tr><td>去掉中间模糊样本</td><td>accuracy 0.742-0.744</td><td>更接近育种/材料高低两端初筛场景。</td></tr>
@@ -2472,13 +2265,13 @@ def methods_page() -> bytes:
   </div>
 </section>
 <section class="panel">
-  <h2 class="section-title">老师可能追问的问题</h2>
+  <h2 class="section-title">方法边界与解释</h2>
   <div class="reason-grid">
     <div class="reason-card"><b>现在回答的科学问题是什么</b><div class="muted">标准化叶片图像是否存在 NUtE 相关排序信号，并能否用于高/低氮利用效率材料初筛。叶片氮浓度保留为应用线，TotalN 作为对照。</div></div>
     <div class="reason-card"><b>为什么不是只做 TotalN</b><div class="muted">TotalN 受整株生物量影响明显，单张标准化叶片图像很难完整代表整株吸氮量，因此更适合作为对照。</div></div>
     <div class="reason-card"><b>U-Net 还有没有用</b><div class="muted">当前 NUtE 单图主结果不是 U-Net；但在 6.11 corrected NUtE 组级多图路径上，U-Net 特征让 R² 从 0.197 提高到 0.212。</div></div>
     <div class="reason-card"><b>为什么不用 CNN 做主线</b><div class="muted">从零训练 TinyCNN 和预训练 ResNet18 embedding 都没有稳定超过 701 维手工特征；当前样本量和黑底叶片图更适合特征工程 + 稳健机器学习。</div></div>
-    <div class="reason-card"><b>哪些结论不能过度包装</b><div class="muted">当前图片是黑色背景叶片图，不是田间整株冠层图；汇报时应说“标准化叶片图像表型”，不要夸成完整田间株型识别。</div></div>
+    <div class="reason-card"><b>哪些结论不能过度包装</b><div class="muted">当前图片是黑色背景叶片图，不是田间整株冠层图；应表述为“标准化叶片图像表型”，不要夸成完整田间株型识别。</div></div>
   </div>
 </section>
 <section class="panel">
@@ -2511,11 +2304,9 @@ def files_page() -> bytes:
         ("corn_nitrogen_ai/run_split_folds.py", "固定测试集五折验证。"),
         ("corn_nitrogen_ai/train_cnn.py", "CNN baseline。"),
         ("optimize_group_regression_refit_nitrogen.py", "组级多图回归，可用 --target 切换 NUtE / TotalN / 叶氮浓度。"),
-        ("NUTE_RESEARCH_DIRECTION.md", "NUtE 科研主线、结果表和老师问答口径。"),
+        ("NUTE_RESEARCH_DIRECTION.md", "NUtE 科研主线、结果表和解释边界。"),
         ("REGRESSION_SUPPORTS_BINARY_SCREENING_611.md", "用连续回归和真实分布证明 high/low 分类不是硬切标签。"),
         ("PRETRAINED_EMBEDDING_PROBE_611.md", "ResNet18 预训练 embedding probe，说明深度特征暂未超过 hand_701。"),
-        ("TEACHER_FINAL_STORYLINE_611.md", "面向老师汇报的最终叙事和谨慎表述。"),
-        ("FINAL_PRESENTATION_OUTLINE_611.md", "最终 PPT 每页该放什么图、讲什么话。"),
         ("CURRENT_BEST_RESULTS.md", "当前最好结果速查。"),
         ("final_report_draft_611.md", "6.11 修正后的课程报告草稿。"),
         ("RUN_COMMANDS.md", "常用运行命令。"),
@@ -2536,10 +2327,9 @@ def files_page() -> bytes:
   <span class="code">python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser</span>
   <span class="code">python -B demo_app.py --host 127.0.0.1 --port 8765 --open-browser</span>
   <span class="code">python -B make_final_report.py</span>
-  <div class="notice">现场展示优先打开 `/presentation`，老师追问时打开 `/defense`。</div>
 </section>
 <section class="panel">
-  <h2 class="section-title">汇报时的推荐说法</h2>
+  <h2 class="section-title">项目定位说明</h2>
   <div class="notice">
     我们完成了从数据匹配、无泄漏划分、特征提取、模型验证到 Web 展示的完整闭环。
     应用 demo 能做叶片氮浓度趋势筛查；科研主线则比较叶片氮浓度、TotalN 和 NUtE，
@@ -2603,12 +2393,6 @@ class FullDemoHandler(BaseHTTPRequestHandler):
             return
         if path == "/predict":
             self._send_html(predict_page())
-            return
-        if path == "/presentation":
-            self._send_html(presentation_page())
-            return
-        if path == "/defense":
-            self._send_html(defense_page())
             return
         if path == "/experiments":
             self._send_html(experiments_page())
