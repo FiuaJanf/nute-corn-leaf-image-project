@@ -425,6 +425,80 @@ python -B run_experiments.py --views R3 --plants 1 --feature-sets color_texture 
 python -B run_cnn.py --view R3 --plant 1 --model tiny_cnn --epochs 12 --batch-size 16 --image-size 128 --lr 0.0001 --image-mode raw --split-csv outputs/splits/leaf_nitrogen_concentration_75_15_10/fold_1.csv --fold-id fold_1 --output-dir outputs/cnn/leaf_nitrogen_r3_pl1_tiny_fold1_raw_img128_lr1e4
 ```
 
+## NUtE Supplemental Evidence Chain (6.11 Corrected)
+
+These runs are not broad model searches. They keep the current NUtE high/low
+storyline fixed and add evidence for stability, selective screening,
+unseen-variety generalization, interpretability, and error behavior.
+
+Fixed-split high-confidence screening:
+
+```powershell
+python -B scripts\analyze_selective_prediction_611.py
+```
+
+Repeated leakage-free group split stability:
+
+```powershell
+python -B scripts\repeated_group_split_nute_611.py --n-repeats 30
+```
+
+Repeated group split + selective prediction:
+
+```powershell
+python -B scripts\repeated_selective_prediction_nute_611.py --n-repeats 30
+```
+
+Unseen-variety high/low screening + selective prediction:
+
+```powershell
+python -B scripts\unseen_variety_binary_selective_nute_611.py --n-repeats 10
+```
+
+Feature-group ablation for biological interpretation:
+
+```powershell
+python -B scripts\feature_group_ablation_nute_611.py
+```
+
+Fixed-split error analysis:
+
+```powershell
+python -B scripts\error_analysis_nute_611.py
+```
+
+Nitrogen-treatment diagnostic:
+
+```powershell
+python -B scripts\nitrogen_treatment_diagnostic_nute_611.py
+```
+
+Group-level multi-image score aggregation:
+
+```powershell
+python -B scripts\group_level_score_aggregation_nute_611.py
+```
+
+Current interpretation:
+
+```text
+fixed selective: 40%-50% coverage accuracy about 0.757-0.759
+repeated group split: accuracy 0.676 +/- 0.029, AUC 0.689 +/- 0.035, leakage 0
+repeated selective: 40%-50% coverage accuracy about 0.700-0.701
+unseen-variety binary: accuracy 0.674 +/- 0.024, AUC 0.697 +/- 0.031, leakage 0
+unseen-variety selective: 20%-30% coverage accuracy about 0.711-0.712
+feature ablation: color features match all_701 accuracy and give higher AUC; shape alone is near random
+error analysis: wrong samples are closer to the median threshold; 0N/LN are harder than HN
+treatment diagnostic: calibration/per-treatment models do not rescue 0N/LN; HN remains strong
+group aggregation: all-views multi-image aggregation approaches but does not beat V10/PL1 single-image baseline
+```
+
+Summary document:
+
+```text
+SELECTIVE_AND_REPEATED_EVIDENCE_611.md
+```
+
 ## Generate Report Figures
 
 ```powershell
