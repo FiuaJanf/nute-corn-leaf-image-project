@@ -24,6 +24,7 @@ import tempfile
 import threading
 import time
 import webbrowser
+from collections import Counter
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -93,20 +94,32 @@ NUTE_EVIDENCE = [
 ]
 
 SCOPE_OPTIONS = {
-    "single_plant": {
-        "label": "同一植株多视角",
-        "short": "单株",
-        "subject": "该植株",
-        "result_title": "单株综合氮水平",
-        "description": "适合同一株玉米从不同角度、不同叶片局部拍摄的照片。",
+    "single_image": {
+        "label": "单张图像",
+        "short": "单图",
+        "subject": "这张叶片图像",
+        "result_title": "单张图像参考结果",
+        "description": "查看单张叶片的 mask、Leaf N 预测和 NUtE 潜力参考。",
     },
-    "plot_area": {
-        "label": "同一区域多株",
-        "short": "小区",
-        "subject": "该小区/采样区域",
-        "result_title": "小区综合氮水平",
-        "description": "适合同一小区或同一管理区域内多株玉米的抽样照片。",
+    "sample_bag": {
+        "label": "同一样品袋 / 同一小区多图",
+        "short": "样品袋/小区",
+        "subject": "同一样品袋或同一小区",
+        "result_title": "样品袋/小区综合参考",
+        "description": "适用于同一小区取样的两株或多张叶片图像，逐图预测后综合判断。",
     },
+    "batch_demo": {
+        "label": "多个小区批量演示",
+        "short": "批量演示",
+        "subject": "本次上传批次",
+        "result_title": "批量演示汇总",
+        "description": "用于课堂演示或批量查看，不把不同小区合并成一个样品结论。",
+    },
+}
+
+SCOPE_ALIASES = {
+    "single_plant": "sample_bag",
+    "plot_area": "sample_bag",
 }
 
 REPORT_FIGURES = {
@@ -537,7 +550,7 @@ h1 {
 }
 .scope-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 10px;
   margin: 12px 0;
 }
@@ -686,6 +699,31 @@ button:hover {
   color: var(--muted);
   line-height: 1.45;
 }
+.sample-flow {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 18px;
+}
+.sample-flow-step {
+  min-height: 86px;
+  padding: 11px;
+  border: 1px solid #cfe0dc;
+  border-radius: 8px;
+  background: #fbfdfc;
+}
+.sample-flow-step b {
+  display: block;
+  margin-bottom: 5px;
+  color: #21383b;
+  font-size: 13px;
+}
+.sample-flow-step small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  line-height: 1.45;
+}
 .upload-warning {
   margin-top: 12px;
   border-color: #ddb977;
@@ -735,7 +773,7 @@ button:hover {
 }
 .summary-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
   gap: 10px;
   margin-top: 14px;
 }
@@ -1080,7 +1118,7 @@ td.num {
 @media (max-width: 980px) {
   .topbar, .layout, .result-grid, .upload-zone, .two-col, .download-row, .hero, .nute-dashboard { display: block; }
   .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .workflow, .figures, .preview-grid, .reason-grid, .scope-grid, .summary-grid, .processed-grid, .processed-meta, .process-bar, .model-lanes, .visual-comparison { grid-template-columns: 1fr; }
+  .workflow, .figures, .preview-grid, .reason-grid, .scope-grid, .summary-grid, .processed-grid, .processed-meta, .process-bar, .model-lanes, .visual-comparison, .sample-flow { grid-template-columns: 1fr; }
   .evidence-chain { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .evidence-step::after { display: none; }
   .status-pill { margin-top: 14px; }
@@ -1158,10 +1196,19 @@ def nute_band(value: float) -> tuple[str, str]:
     return "nute_high", "高 NUtE 潜力"
 
 
+def majority_vote(labels: list[str]) -> tuple[str, int]:
+    if not labels:
+        return "—", 0
+    counts = Counter(labels)
+    label, count = counts.most_common(1)[0]
+    return label, int(count)
+
+
 def normalize_scope(value: str | None) -> str:
+    value = SCOPE_ALIASES.get(str(value), str(value)) if value is not None else None
     if value in SCOPE_OPTIONS:
         return str(value)
-    return "single_plant"
+    return "single_image"
 
 
 def scope_info(scope: str) -> dict[str, str]:
@@ -1170,6 +1217,9 @@ def scope_info(scope: str) -> dict[str, str]:
 
 def aggregate_results(results: list[dict[str, object]], scope: str) -> dict[str, object]:
     predictions = np.asarray([float(item["prediction"]) for item in results], dtype=float)
+    leaf_labels = [nitrogen_band(float(item["prediction"]))[1] for item in results]
+    normalized_scope = normalize_scope(scope)
+    info = scope_info(normalized_scope)
     n = int(len(predictions))
     mean = float(np.mean(predictions))
     median = float(np.median(predictions))
@@ -1178,18 +1228,20 @@ def aggregate_results(results: list[dict[str, object]], scope: str) -> dict[str,
     max_value = float(np.max(predictions))
     aggregate_value = median if n >= 3 else mean
     band_class, band_label = nitrogen_band(aggregate_value)
+    vote_label, vote_count = majority_vote(leaf_labels)
     method = "中位数稳健聚合" if n >= 3 else ("双图平均" if n == 2 else "单图预测")
-    if n == 1:
-        consistency = "单张图片，无法评估多视角一致性。"
+    if normalized_scope == "batch_demo" and n > 1:
+        consistency = "批量演示只比较本批图片的预测分布，不把不同小区合并为一个样品袋/小区结论。"
+    elif n == 1:
+        consistency = "单张图片只表示该图像对样品级标签的参考贡献。"
     elif std < 0.05:
-        consistency = "多张图片预测较一致，综合结果相对稳定。"
+        consistency = "多张图片预测较一致，样品袋/小区综合结果相对稳定。"
     elif std < 0.12:
-        consistency = "多张图片存在一定波动，建议结合拍摄角度和叶片状态判断。"
+        consistency = "多张图片存在一定波动，建议结合拍摄位置、叶片状态和样品记录判断。"
     else:
-        consistency = "多张图片波动较大，建议检查背景、曝光、视角或分开复测。"
-    info = scope_info(scope)
+        consistency = "多张图片波动较大，建议检查背景、曝光、取样是否属于同一样品袋/小区，必要时分开查看。"
     return {
-        "scope": normalize_scope(scope),
+        "scope": normalized_scope,
         "scope_label": info["label"],
         "scope_short": info["short"],
         "subject": info["subject"],
@@ -1202,6 +1254,9 @@ def aggregate_results(results: list[dict[str, object]], scope: str) -> dict[str,
         "min": min_value,
         "max": max_value,
         "range": max_value - min_value,
+        "vote_label": vote_label,
+        "vote_count": vote_count,
+        "confidence_range": max_value - min_value,
         "method": method,
         "band_class": band_class,
         "band_label": band_label,
@@ -1519,10 +1574,10 @@ def nute_evidence_chain() -> str:
 
 def demo_process_bar() -> str:
     steps = [
-        ("图片读取", "支持单张或批量上传"),
+        ("图片读取", "单图或同一样品袋/小区多图"),
         ("叶片 mask", "黑底叶片前景分割"),
         ("701 维特征", "颜色、指数、纹理、形态"),
-        ("双线输出", "叶氮应用线 + NUtE 科研线"),
+        ("双线输出", "Leaf N 参考 + NUtE 初筛"),
     ]
     return (
         '<div class="process-bar" aria-label="图片预测流程">'
@@ -1530,6 +1585,31 @@ def demo_process_bar() -> str:
             f"""
         <div class="process-step">
           <span>✓</span>
+          <b>{html.escape(title)}</b>
+          <small>{html.escape(note)}</small>
+        </div>
+            """
+            for title, note in steps
+        )
+        + "</div>"
+    )
+
+
+def sample_workflow_bar() -> str:
+    steps = [
+        ("田间小区取 2 株", "选择长势相近植株"),
+        ("两株分别拍照", "图像为单株/叶片水平"),
+        ("合并称重与制样", "进入同一样品袋流程"),
+        ("杜马斯仪器测氮", "获得样品氮浓度"),
+        ("整理 Excel 表型", "Yield / TotalN / NUtE"),
+        ("匹配样品级标签", "plot_id、rep、nitrogen 对应"),
+        ("输出初筛参考", "样品袋/小区级 high/low"),
+    ]
+    return (
+        '<div class="sample-flow" aria-label="真实采样与标签来源流程">'
+        + "".join(
+            f"""
+        <div class="sample-flow-step">
           <b>{html.escape(title)}</b>
           <small>{html.escape(note)}</small>
         </div>
@@ -1549,7 +1629,7 @@ def model_lanes_html() -> str:
   </div>
   <div class="model-lane">
     <b>NUtE 模型：corrected 6.11 V10/PL1 extra_trees</b>
-    <div class="muted">科研筛查线，用于判断高/低氮利用效率潜力；不包装成精确 NUtE 实验室测量。</div>
+    <div class="muted">科研筛查线，用于判断样品袋/小区级高低氮利用效率潜力；不包装成精确 NUtE 实验室测量。</div>
   </div>
 </div>
 """
@@ -1577,7 +1657,7 @@ def nute_gauge_html(value: float, label: str) -> str:
   </div>
   <div class="notice research-note">
     这个分数用于排序和高/低潜力筛查。corrected 6.11 下连续回归 R² 0.188，
-    因此它适合作为材料初筛参考，不适合作为单株 NUtE 的精确数值结论。
+    因此它适合作为样品袋/小区级材料初筛参考，不适合作为单株 NUtE 的精确数值结论。
   </div>
 </div>
 """
@@ -1656,7 +1736,7 @@ def page_shell(active: str, content: str) -> bytes:
       <div>
         <h1>{APP_TITLE}</h1>
         <div class="subtitle">
-          用标准化玉米叶片 RGB 图片评估叶片氮浓度、TotalN 与 NUtE；当前科研主线是 NUtE 高/低潜力筛查。
+          用标准化玉米叶片 RGB 图片评估叶片氮浓度、TotalN 与 NUtE；当前科研主线是样品袋/小区级 NUtE 高/低潜力筛查。
         </div>
         {nav(active)}
       </div>
@@ -1666,7 +1746,7 @@ def page_shell(active: str, content: str) -> bytes:
           <summary>6.11 corrected</summary>
           <div>
             <ul>
-              <li>旧 NUtE R² 0.460 已作为 historical/superseded。</li>
+              <li>demo 只展示 corrected 6.11 正式口径。</li>
               <li>正式结果使用 corrected 6.11 标签。</li>
               <li>模型选择采用 validation-selected 规则。</li>
               <li>fixed group split 泄漏检查为 0。</li>
@@ -1688,12 +1768,12 @@ def page_shell(active: str, content: str) -> bytes:
 def upload_form(compact: bool = False) -> str:
     title = "" if compact else '<h2 class="section-title">上传图片预测</h2>'
     help_text = (
-        "支持单张或批量上传。请先选择这些图片代表同一株，还是同一小区/区域。"
+        "支持单张叶片图像预测，也支持同一样品袋/同一小区多张图像的综合初筛判断。"
     )
     scope_radios = "".join(
         f"""
       <label class="scope-option">
-        <input type="radio" name="sample_scope" value="{key}" {"checked" if key == "single_plant" else ""}>
+        <input type="radio" name="sample_scope" value="{key}" {"checked" if key == "single_image" else ""}>
         <span>{html.escape(option["label"])}<small>{html.escape(option["description"])}</small></span>
       </label>
         """
@@ -1709,6 +1789,10 @@ def upload_form(compact: bool = False) -> str:
       <label for="images">选择玉米叶片图片</label>
       <input id="images" name="images" type="file" accept="image/*" multiple required>
       <div class="muted">{help_text}</div>
+      <div class="notice research-note">
+        实际采样中，每个小区选取两株长势相近植株分别拍照，后续合并称重、制样并测定氮浓度；
+        因此本工具输出的是样品袋/小区级 NUtE 潜力参考，而不是单株精确测量。
+      </div>
       <div class="notice upload-warning">
         当前 mask 提取按黑色背景图片设计。非黑色背景或杂乱背景可能导致叶片区域识别错误，预测值会明显不稳定。
       </div>
@@ -1745,7 +1829,7 @@ def overview_page() -> bytes:
     <h2 class="hero-title">基于标准化玉米叶片图像的 NUtE 高/低潜力筛查</h2>
     <p class="hero-claim">
       当前结果不能替代实验室测定，但能证明叶片 RGB 表型中存在 NUtE 相关排序信号；
-      因此最稳的展示方式是做高/低氮利用效率材料初筛。
+      因此最稳的展示方式是做样品袋/小区级高低氮利用效率材料初筛。
     </p>
     <div class="hero-actions">
       <a class="action-link" href="/predict">进入上传预测</a>
@@ -1761,6 +1845,8 @@ def overview_page() -> bytes:
       <h2 class="section-title">快速预测入口</h2>
       {demo_process_bar()}
       {upload_form(compact=True)}
+      <h3>真实采样与标签来源</h3>
+      {sample_workflow_bar()}
       {model_lanes_html()}
     </section>
     <section class="panel">
@@ -1782,9 +1868,9 @@ def overview_page() -> bytes:
   </div>
   <aside class="panel">
     <h2 class="section-title">当前结论</h2>
-    <div class="notice">
-      单图上传 demo 同时输出叶片氮浓度和 NUtE 高/低潜力等级：叶片氮浓度适合做田间快速诊断原型；
-      NUtE 适合支撑“图像表型能否反映氮利用效率，并用于高低材料初筛”的科研问题。
+      <div class="notice">
+        单图上传 demo 同时输出叶片氮浓度和 NUtE 高/低潜力等级：叶片氮浓度适合做田间快速诊断原型；
+      NUtE 适合支撑“图像表型能否反映样品袋/小区级氮利用效率，并用于高低材料初筛”的科研问题。
     </div>
     <table>
       <tr><th>模型</th><td>R3 / PL1 / calibrated fold ensemble</td></tr>
@@ -1795,7 +1881,7 @@ def overview_page() -> bytes:
     {
       f'''<div class="notice">
         多图组级回归优化后，严格 validation-selected 结果为 RMSE {group_metrics["rmse"]:.3f}、R² {group_metrics["r2"]:.3f}。
-        它需要同一小区组的多视角/多植株图像，更适合作为科研分析结果，不直接替代单图上传模型。
+        它需要同一样品袋/同一小区的多张图像，更适合作为科研分析结果，不直接替代单图上传模型。
       </div>''' if group_metrics else ""
     }
     {
@@ -1864,7 +1950,7 @@ def normalize_upload_filename(filename: str, index: int) -> str:
 def result_page(
     results: list[dict[str, object]],
     csv_path: Path | None = None,
-    sample_scope: str = "single_plant",
+    sample_scope: str = "single_image",
 ) -> bytes:
     first = results[0]
     original_uri, overlay_uri = mask_overlay_data_uri(Path(first["path"]))
@@ -1880,19 +1966,38 @@ def result_page(
         ],
         dtype=float,
     )
+    nute_labels = [
+        str(item["nute_label"])
+        for item in results
+        if item.get("nute_prediction") is not None and item.get("nute_label")
+    ]
     has_nute = bool(len(nute_values))
     nute_aggregate = None
     if has_nute:
         nute_value = float(np.median(nute_values)) if len(nute_values) >= 3 else float(np.mean(nute_values))
         nute_class, nute_label = nute_band(nute_value)
+        nute_vote_label, nute_vote_count = majority_vote(nute_labels)
+        if aggregate["scope"] == "batch_demo":
+            nute_suggestion = "批量演示模式仅用于逐图查看，不建议把不同小区合并为一个样品级结论。"
+        elif nute_label.startswith("高"):
+            nute_suggestion = "可作为高 NUtE 潜力样品袋/小区的优先复核对象。"
+        elif nute_label.startswith("低"):
+            nute_suggestion = "可作为低 NUtE 潜力样品袋/小区的重点关注对象。"
+        else:
+            nute_suggestion = "处于中间区间，建议结合更多图像或实验室表型复核。"
         nute_aggregate = {
             "value": nute_value,
             "label": nute_label,
             "class": nute_class,
             "mean": float(np.mean(nute_values)),
+            "median": float(np.median(nute_values)),
             "std": float(np.std(nute_values, ddof=1)) if len(nute_values) > 1 else 0.0,
             "min": float(np.min(nute_values)),
             "max": float(np.max(nute_values)),
+            "range": float(np.max(nute_values) - np.min(nute_values)),
+            "vote_label": nute_vote_label,
+            "vote_count": nute_vote_count,
+            "suggestion": nute_suggestion,
         }
     feature_rows = "".join(
         f"<tr><td>{html.escape(display_feature_name(name))}</td><td class='num'>{value:.5f}</td></tr>"
@@ -1949,24 +2054,46 @@ def result_page(
             f'<a class="download-link" href="{download_href}">下载 CSV</a>'
             "</div>"
         )
-    group_metrics = group_regression_metrics()
-    scope_note = (
-        f"当前按“{html.escape(str(aggregate['scope_label']))}”解释：综合值代表"
-        f"{html.escape(str(aggregate['subject']))}的叶片氮浓度水平。"
-    )
-    model_note = (
-        "本页使用单图模型逐张预测后做稳健聚合；完整组级回归模型需要训练集一致的多视角/多植株特征结构，"
-        "因此这里只作为科研结果参考。"
-    )
-    if aggregate["scope"] == "plot_area" and group_metrics:
-        model_note += (
-            f" 当前组级优化实验的严格结果为 RMSE {group_metrics['rmse']:.3f}、"
-            f"R² {group_metrics['r2']:.3f}。"
+    if aggregate["scope"] == "batch_demo":
+        scope_note = (
+            "当前为多个小区批量演示：系统逐张给出图像级结果，页面汇总只用于浏览本批图片，"
+            "不代表这些图片属于同一样品袋或同一小区。"
+        )
+        nute_scope_note = "批量演示结果仅用于逐图查看，不把不同小区合并为一个样品级 NUtE 结论。"
+        image_level_note = "每张上传图片都会单独生成叶片 mask、Leaf N 预测和 NUtE 潜力参考；批量模式仅用于逐图浏览和演示。"
+    elif aggregate["scope"] == "sample_bag":
+        scope_note = (
+            "当前按“同一样品袋/同一小区多图”解释：多图综合结果表示该样品袋/小区的参考水平，"
+            "不代表每一株植株的精确 NUtE 测量。"
+        )
+        nute_scope_note = "多图综合结果表示同一样品袋/同一小区的 NUtE 潜力参考，不代表每一株植株的精确 NUtE 测量。"
+        image_level_note = "每张上传图片都会单独生成叶片 mask、Leaf N 预测和 NUtE 潜力参考；上方样品袋/小区级结果由这些单图结果综合得到。"
+    else:
+        scope_note = (
+            "当前按“单张图像”解释：单图预测只表示这张标准化叶片图像对样品级标签的参考贡献。"
+        )
+        nute_scope_note = "单张图像结果只表示该叶片图像对样品级 NUtE 标签的参考贡献，不代表单株精确测量。"
+        image_level_note = "该图片会单独生成叶片 mask、Leaf N 预测和 NUtE 潜力参考；如后续上传同一样品袋/小区多图，可再查看综合判断。"
+    if aggregate["scope"] == "single_image":
+        model_note = (
+            "本页使用单图模型给出该图像的参考贡献；NUtE 标签来自样品袋/小区级表型测定，"
+            "如有同一样品袋/同一小区多张图像，建议以多图综合判断为主。"
+        )
+    elif aggregate["scope"] == "batch_demo":
+        model_note = (
+            "本页使用单图模型逐张预测后做批量汇总；NUtE 标签来自样品袋/小区级表型测定，"
+            "不同小区图片不应被合并解释为一个样品结论。"
+        )
+    else:
+        model_note = (
+            "本页使用单图模型逐张预测后做聚合展示；NUtE 标签来自样品袋/小区级表型测定，"
+            "因此最终解释建议以同一样品袋/小区多图综合判断为主。"
         )
     content = f"""
 <section class="panel">
   <h2 class="section-title">本次图片处理流程</h2>
   {demo_process_bar()}
+  {sample_workflow_bar()}
   {model_lanes_html()}
 </section>
 <section class="panel">
@@ -1981,9 +2108,10 @@ def result_page(
       </div>
       <div class="summary-grid">
         <div class="summary-tile"><span>综合方式</span><b>{html.escape(str(aggregate["method"]))}</b></div>
-        <div class="summary-tile"><span>逐图均值</span><b>{float(aggregate["mean"]):.3f}</b></div>
-        <div class="summary-tile"><span>标准差</span><b>{float(aggregate["std"]):.3f}</b></div>
-        <div class="summary-tile"><span>范围</span><b>{float(aggregate["min"]):.3f}-{float(aggregate["max"]):.3f}</b></div>
+        <div class="summary-tile"><span>mean score</span><b>{float(aggregate["mean"]):.3f}</b></div>
+        <div class="summary-tile"><span>median score</span><b>{float(aggregate["median"]):.3f}</b></div>
+        <div class="summary-tile"><span>majority vote</span><b>{html.escape(str(aggregate["vote_label"]))}</b></div>
+        <div class="summary-tile"><span>confidence range</span><b>{float(aggregate["confidence_range"]):.3f}</b></div>
       </div>
       <table>
         <tr><th>使用模型</th><td>{html.escape(str(first["model"]))}</td></tr>
@@ -1992,7 +2120,7 @@ def result_page(
         <tr><th>等级参考</th><td>{band_label}（按叶氮三分位阈值近似划分）</td></tr>
         <tr><th>参考精度</th><td>校准五折集成 RMSE 0.221，R² 0.207</td></tr>
       </table>
-      <div class="notice">{scope_note} {html.escape(str(aggregate["consistency"]))}</div>
+      <div class="notice">{html.escape(scope_note)} {html.escape(str(aggregate["consistency"]))}</div>
       <div class="muted">{html.escape(model_note)} 等级参考不能替代实验室检测。</div>
     </div>
     <div class="preview-grid">
@@ -2006,16 +2134,19 @@ def result_page(
   <h2 class="section-title">NUtE 高/低潜力筛查（科研原型）</h2>
   <div class="notice">
     本模块把 NUtE 参考分数映射为低/中/高潜力等级。
+    {html.escape(nute_scope_note)}
     corrected 6.11 下连续回归只能提供排序证据，因此更适合做材料氮高效 vs 氮低效的初筛。
     当前基于标准化黑色背景叶片图像，结论不适用于田间整株冠层。
   </div>
   {nute_gauge_html(float(nute_aggregate["value"]), str(nute_aggregate["label"]))}
   <div class="summary-grid">
     <div class="summary-tile"><span>综合方式</span><b>{html.escape(str(aggregate["method"]))}</b></div>
-    <div class="summary-tile"><span>逐图均值</span><b>{nute_aggregate["mean"]:.2f}</b></div>
-    <div class="summary-tile"><span>标准差</span><b>{nute_aggregate["std"]:.2f}</b></div>
-    <div class="summary-tile"><span>范围</span><b>{nute_aggregate["min"]:.2f}-{nute_aggregate["max"]:.2f}</b></div>
+    <div class="summary-tile"><span>mean score</span><b>{nute_aggregate["mean"]:.2f}</b></div>
+    <div class="summary-tile"><span>median score</span><b>{nute_aggregate["median"]:.2f}</b></div>
+    <div class="summary-tile"><span>majority vote</span><b>{html.escape(str(nute_aggregate["vote_label"]))}</b></div>
+    <div class="summary-tile"><span>confidence range</span><b>{nute_aggregate["range"]:.2f}</b></div>
   </div>
+  <div class="notice research-note">{html.escape(str(nute_aggregate["suggestion"]))}</div>
   <table>
     <thead><tr><th>文件名</th><th>NUtE 参考分数</th><th>潜力等级</th></tr></thead>
     <tbody>{"".join(
@@ -2028,8 +2159,8 @@ def result_page(
 </section>''' if has_nute else ""
 }
 <section class="panel">
-  <h2 class="section-title">逐图处理预览</h2>
-  <div class="muted">每张上传图片都会单独生成叶片 mask、单图预测和等级参考；上方综合值由这些单图结果聚合得到。</div>
+  <h2 class="section-title">图像级结果：逐张显示原图、mask 和单图输出</h2>
+  <div class="muted">{html.escape(image_level_note)}</div>
   <div class="processed-grid">{''.join(processed_cards)}</div>
 </section>
 <section class="panel">
@@ -2059,14 +2190,22 @@ def predict_page(message: str = "") -> bytes:
   {model_lanes_html()}
 </section>
 <section class="panel">
+  <h2 class="section-title">真实实验流程：图像来自单株/叶片，标签来自样品袋/小区</h2>
+  {sample_workflow_bar()}
+  <div class="notice research-note">
+    本项目使用的 6.11 corrected 表型表包括 plot_id、variety、rep、nitrogen、Yield、TotalN 和 NUtE。
+    NUtE 由 Yield / TotalN 计算得到。模型学习的是图像特征与样品级 NUtE 标签之间的关系。
+  </div>
+</section>
+<section class="panel">
   <h2 class="section-title">预测说明</h2>
   <div class="two-col">
     <div class="muted">
       上传后系统会先生成叶片前景 mask，再提取颜色、植被指数、形态、纹理、黄化比例等特征。
-      多图上传时会逐张预测，并根据“同一植株多视角”或“同一区域多株”的选择输出不同含义的综合水平。
+      多图上传时会逐张预测；若这些图像来自同一样品袋/同一小区，系统会给出样品袋/小区级综合参考。
     </div>
     <div class="notice">
-      同一植株多视角模式输出该植株的综合水平；同一区域多株模式输出该小区/采样区域的综合水平。
+      多个小区批量演示模式只用于逐图查看，不把不同小区合并成一个样品级结论。
       建议一次批量上传不超过 {UPLOAD_LIMIT} 张图片，黑色背景和稳定曝光最接近训练数据。
     </div>
   </div>
@@ -2075,7 +2214,7 @@ def predict_page(message: str = "") -> bytes:
   <h2 class="section-title">NUtE 输出怎么读</h2>
   <div class="notice research-note">
     NUtE 只作为高/低潜力筛查原型展示：低 ≤ {NUTE_LOW_CUT:.1f}，中 ≤ {NUTE_HIGH_CUT:.1f}，高 &gt; {NUTE_HIGH_CUT:.1f}。
-    使用时建议强调“存在排序信号，可以辅助筛查”，不要说它能直接精确测出氮利用效率。
+    使用时建议强调“存在排序信号，可以辅助筛查”，不要把它解释为单株或单图的精确氮利用效率测量。
   </div>
 </section>
 """
@@ -2246,17 +2385,25 @@ def methods_page() -> bytes:
   <h2 class="section-title">核心方法解释</h2>
   <div class="workflow">
     <div class="step"><strong>文件名解析</strong><div class="muted">从图片名中解析 R1/R3/V5/V10、PL1/PL2、plot、rep 和氮处理。</div></div>
-    <div class="step"><strong>标签匹配</strong><div class="muted">使用 `plot_id + rep + nitrogen` 将图片和表型 Excel 合并；Y 可以切换为叶片氮浓度、TotalN 或 NUtE。</div></div>
+    <div class="step"><strong>标签匹配</strong><div class="muted">使用 `plot_id + rep + nitrogen` 将图片和 6.11 corrected 表型表合并；NUtE = Yield / TotalN。</div></div>
     <div class="step"><strong>mask 提取</strong><div class="muted">在黑色背景假设下提取叶片前景，并用形态学操作清理噪声。</div></div>
     <div class="step"><strong>模型评估</strong><div class="muted">固定测试集五折验证，验证集选模型，测试集只做最终评估。</div></div>
+  </div>
+</section>
+<section class="panel">
+  <h2 class="section-title">NUtE 标签来源</h2>
+  """ + sample_workflow_bar() + """
+  <div class="notice research-note">
+    图像是单株/叶片水平采集，但 NUtE 标签来自样品袋/小区级表型测定。
+    因此 demo 的多图综合判断应理解为样品袋/小区级 high/low 初筛参考，而不是单株精确测量。
   </div>
 </section>
 <section class="panel">
   <h2 class="section-title">数据泄漏怎么控制</h2>
   <div class="two-col">
     <div class="muted">
-      主实验按 `group_plot_rep_n = plot_id + rep + nitrogen` 分组。这样同一生物学分组下的不同视角、
-      不同植株位置图片不会被拆到训练集和测试集两边。`leaking_group_count` 用来检查是否存在跨集合泄漏。
+      主实验按 `group_plot_rep_n = plot_id + rep + nitrogen` 分组。这样同一样品袋/小区级分组下的多张图像
+      不会被拆到训练集和测试集两边。`leaking_group_count` 用来检查是否存在跨集合泄漏。
     </div>
     <div class="notice">
       品种跨集合更准确地说是“品种泛化风险”，不是默认意义的数据泄漏。6.11 corrected 后已完成未见品种压力测试：
@@ -2494,6 +2641,10 @@ class FullDemoHandler(BaseHTTPRequestHandler):
             ]
             aggregate_nute_prediction = None
             aggregate_nute_label = None
+            aggregate_nute_mean = None
+            aggregate_nute_median = None
+            aggregate_nute_vote = None
+            aggregate_nute_range = None
             if nute_values:
                 aggregate_nute_prediction = (
                     float(np.median(nute_values))
@@ -2501,6 +2652,16 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                     else float(np.mean(nute_values))
                 )
                 _, aggregate_nute_label = nute_band(aggregate_nute_prediction)
+                aggregate_nute_mean = float(np.mean(nute_values))
+                aggregate_nute_median = float(np.median(nute_values))
+                aggregate_nute_range = float(np.max(nute_values) - np.min(nute_values))
+                aggregate_nute_vote, _ = majority_vote(
+                    [
+                        str(item["nute_label"])
+                        for item in results
+                        if item.get("nute_prediction") is not None and item.get("nute_label")
+                    ]
+                )
             csv_path = None
             if len(results) > 1:
                 csv_path = self.upload_dir / f"batch_predictions_{int(time.time())}.csv"
@@ -2510,8 +2671,16 @@ class FullDemoHandler(BaseHTTPRequestHandler):
                             "sample_scope": aggregate["scope"],
                             "aggregate_prediction": aggregate["value"],
                             "aggregate_band": aggregate["band_label"],
+                            "aggregate_mean": aggregate["mean"],
+                            "aggregate_median": aggregate["median"],
+                            "aggregate_majority_vote": aggregate["vote_label"],
+                            "aggregate_confidence_range": aggregate["confidence_range"],
                             "aggregate_nute_prediction": aggregate_nute_prediction,
                             "aggregate_nute_label": aggregate_nute_label,
+                            "aggregate_nute_mean": aggregate_nute_mean,
+                            "aggregate_nute_median": aggregate_nute_median,
+                            "aggregate_nute_majority_vote": aggregate_nute_vote,
+                            "aggregate_nute_confidence_range": aggregate_nute_range,
                             "filename": item["filename"],
                             "prediction": item["prediction"],
                             "prediction_delta": float(item["prediction"]) - float(aggregate["value"]),
