@@ -12,6 +12,12 @@ outputs/
 image/
 重复一/
 _torch_cache/
+build/
+dist/
+.codex/
+web_gpt_upload_611/
+web_gpt_upload_611_learning_pack/
+classmate/
 
 # Generated report render previews
 deliverables/rendered_report*/
@@ -28,3 +34,10 @@ deliverables/*.docx
 *.zip
 
 重复一.rar
+
+# Local presentation scratch/export files
+ppt+photos.compressed_tmp.pptx
+~$*.pptx
+~$*.xlsx
+华农主题ppt模板.pptx
+同学ppt截图.jpg

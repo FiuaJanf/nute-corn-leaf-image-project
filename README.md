@@ -1,5 +1,73 @@
-﻿# Corn Leaf Nitrogen AI Baseline
+﻿# Corn Leaf Nitrogen / NUtE Image Phenotyping Project
 
+## Current GitHub Snapshot
+
+This repository is the cleaned project snapshot for the 6.11 corrected maize leaf image phenotyping project. The current scientific storyline is:
+
+```text
+Can standardized maize leaf RGB images support NUtE high/low potential screening?
+```
+
+The project is not framed as precise numeric NUtE measurement. The corrected 6.11 results show that single-image continuous regression has limited precision, but the image features contain a useful ranking signal for high/low screening.
+
+Current formal high/low screening result:
+
+```text
+Target: NUtE high/low
+Data: corrected 6.11 phenotype table
+Image route: V10 / PL1 standardized black-background leaf images
+Features: hand_701 image features
+Split: leakage-free group split
+Formal model: select80_svm_linear_c0p1
+Test accuracy: 0.687
+Test AUC: about 0.728
+Leakage count: 0
+```
+
+Important files:
+
+```text
+BASELINE_MODEL_COMPARISON_611.md
+CURRENT_BEST_RESULTS.md
+LONGRUN_ACCURACY_BOOST_SUMMARY.md
+ACCURACY_BOOST_SUMMARY.md
+final_report_draft_611.md
+TEAM_PPT_COLLAB_BRIEF_611.md
+MODEL_FRAMEWORK_FOR_DRAWING_611.md
+PROJECT_FILE_MAP_611.md
+ppt+photos.pptx
+sample_images/
+```
+
+Final demo models included in Git:
+
+```text
+outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble/
+outputs/final_models/nute_611_v10_pl1_extra_trees/
+```
+
+Run the local demo from the repository root:
+
+```powershell
+python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser
+```
+
+Then upload images from `sample_images/`.
+
+Large files intentionally not stored in Git:
+
+```text
+image/                         # full raw image collection
+outputs/                       # complete generated experiment cache
+重复一/ and 重复一.rar          # raw data archive
+dist/                          # portable demo packages and zip handoffs
+build/                         # PyInstaller intermediate files
+_torch_cache/                  # downloaded pretrained model cache
+```
+
+Do not present the old pre-6.11 NUtE R2 `0.460` as a current result. It is historical/superseded after the 6.11 phenotype correction.
+
+## Historical README Notes
 This project predicts corn leaf nitrogen traits from standardized black-background
 leaf images. The current application-demo target is:
 
