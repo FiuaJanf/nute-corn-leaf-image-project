@@ -36,6 +36,8 @@ deliverables/*.docx
 重复一.rar
 
 # Local presentation scratch/export files
+*.pptx
+*.ppt
 ppt+photos.compressed_tmp.pptx
 ~$*.pptx
 ~$*.xlsx
