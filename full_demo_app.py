@@ -20,6 +20,7 @@ import base64
 import html
 import json
 import os
+import sys
 import tempfile
 import threading
 import time
@@ -55,6 +56,12 @@ UPLOAD_LIMIT = 12
 NUTE_DEFAULT_MODEL = (
     "outputs/final_models/nute_611_v10_pl1_extra_trees/model_bundle.joblib"
 )
+
+
+def prepare_runtime_cwd() -> None:
+    """Use the executable folder as cwd when running from a PyInstaller build."""
+    if getattr(sys, "frozen", False):
+        os.chdir(Path(sys.executable).resolve().parent)
 
 # NUtE tertile thresholds from the corrected 6.11 phenotype split train sets.
 NUTE_LOW_CUT = 34.55
@@ -2750,6 +2757,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main() -> None:
+    prepare_runtime_cwd()
     args = build_parser().parse_args()
     model_bundle = Path(args.model_bundle)
     if not model_bundle.exists():

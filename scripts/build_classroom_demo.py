@@ -39,6 +39,7 @@ REQUIREMENTS = [
 
 START_BAT = r"""@echo off
 setlocal
+chcp 65001 >nul
 cd /d "%~dp0"
 set "LOG=launch_log.txt"
 echo === NUtE Demo launch %DATE% %TIME% === > "%LOG%"
