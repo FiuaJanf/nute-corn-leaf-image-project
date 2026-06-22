@@ -1669,6 +1669,10 @@ def sample_leaf_visual() -> str:
     if df is not None and "image_path" in df.columns:
         for raw in df["image_path"].dropna().astype(str).head(80):
             candidates.append(Path(raw))
+    sample_dir = Path("sample_images")
+    if sample_dir.exists():
+        for pattern in ("*.png", "*.jpg", "*.jpeg", "*.bmp", "*.tif", "*.tiff"):
+            candidates.extend(sorted(sample_dir.glob(pattern))[:8])
     for image_path in candidates:
         if image_path.exists():
             try:
