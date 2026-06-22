@@ -41,5 +41,15 @@ deliverables/*.docx
 ppt+photos.compressed_tmp.pptx
 ~$*.pptx
 ~$*.xlsx
+
+# Open-source privacy guardrails: lab data, generated results, and real images
+sample_images/
+reports/
+deliverables/
+*.xlsx
+*.xls
+*.xlsm
+*.csv
+*.tsv
 华农主题ppt模板.pptx
 同学ppt截图.jpg

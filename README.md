@@ -35,30 +35,32 @@ final_report_draft_611.md
 TEAM_PPT_COLLAB_BRIEF_611.md
 MODEL_FRAMEWORK_FOR_DRAWING_611.md
 PROJECT_FILE_MAP_611.md
-ppt+photos.pptx
-sample_images/
 ```
 
-Final demo models included in Git:
+Data availability:
 
 ```text
-outputs/final_models/leaf_nitrogen_r3_pl1_calibrated_fold_ensemble/
-outputs/final_models/nute_611_v10_pl1_extra_trees/
+Raw images, phenotype spreadsheets, trained model files, prediction CSV files,
+rendered screenshots, and generated experiment output folders are not included
+in the public repository because they belong to the laboratory/course project
+data package. The repository is intended to share the code structure, analysis
+workflow, and reporting logic without exposing lab-owned data.
 ```
 
-Run the local demo from the repository root:
+Run the local demo only after placing approved local model/data files in the
+expected private paths:
 
 ```powershell
 python -B full_demo_app.py --host 127.0.0.1 --port 8770 --open-browser
 ```
-
-Then upload images from `sample_images/`.
 
 Large files intentionally not stored in Git:
 
 ```text
 image/                         # full raw image collection
 outputs/                       # complete generated experiment cache
+sample_images/                  # real demo leaf images
+reports/ and deliverables/       # rendered reports, screenshots, and exports
 重复一/ and 重复一.rar          # raw data archive
 dist/                          # portable demo packages and zip handoffs
 build/                         # PyInstaller intermediate files
